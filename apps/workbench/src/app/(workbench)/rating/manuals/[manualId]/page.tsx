@@ -1,25 +1,22 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, ChevronLeft, CircleDashed } from 'lucide-react';
-import { RATING_INPUT_LABELS, type ParityRun, type RateManual } from '@astra/contracts';
+import { Calculator, CheckCircle2, CircleDashed } from 'lucide-react';
+import type { ManualDocument, ParityRun, RateManual } from '@astra/contracts';
+import { getAgents } from '@/lib/agent-data';
 import { api, ApiProblem, getMe } from '@/lib/api';
 import { sentenceCase } from '@/lib/format';
 import { nameOf, peopleNames } from '@/lib/people';
 import { AccessDenied } from '@/components/access-denied';
+import { AgentMark } from '@/components/copilot/agent-mark';
 import { ErrorPanel, load } from '@/components/error-panel';
-import {
-  Badge,
-  Card,
-  CardHeader,
-  DescriptionList,
-  EmptyState,
-  Notice,
-  PageHeader,
-} from '@/components/ui/primitives';
+import { BackLink } from '@/components/ui/back-link';
+import { ButtonLink } from '@/components/ui/button';
+import { Badge, Card, CardHeader, Notice, PageHeader } from '@/components/ui/primitives';
 import { Table, TD, TH, THead, TR } from '@/components/ui/table';
 import { LocalTime } from '@/components/ui/time';
 import { ApproveManualForm, ParityForms, PublishManualForm } from '../../rating-forms';
 import { AgentProposals } from '../../../proposals/agent-proposals';
+import { ManualTables } from './tables';
 
 export const metadata = { title: 'Rate manual' };
 
@@ -30,6 +27,59 @@ const CHECK_LABELS: Record<string, string> = {
   filed: 'Approved filing in effect in the state',
   parity: 'Every parity case matches to the cent',
 };
+const PARITY_AGENT = 'AG-03';
+const EXPOSURE = {
+  per_100_trip_cost: 'trip cost',
+  per_100_cfar_insured_cost: 'cancel-for-any-reason insured amount',
+  per_100_interruption_limit: 'trip interruption limit',
+} as const;
+
+/** The manual's formula as the engine applies it, one step at a time. */
+function stepsOf(d: ManualDocument) {
+  const name = (id: string) => d.tables.find((t) => t.id === id)?.name ?? id;
+  return [
+    { sign: '', text: `Base loss cost ${d.baseLossCost} per $100 of ${EXPOSURE[d.exposure.kind]}` },
+    {
+      sign: '×',
+      text: `${name(d.exposure.table)}, per $100`,
+      tables: [d.exposure.table],
+    },
+    ...d.variables.map((v) => ({ sign: '×', text: v.label, tables: v.tables })),
+    ...(d.perilPackage
+      ? [
+          {
+            sign: '×',
+            text: 'Peril package: covered reasons added up',
+            tables: [d.perilPackage.table],
+          },
+        ]
+      : []),
+    ...(d.exclusionWaivers
+      ? [
+          {
+            sign: '×',
+            text: `Removal of exclusions, at most ${d.exclusionWaivers.maxCombined}`,
+            tables: [d.exclusionWaivers.table],
+          },
+        ]
+      : []),
+    ...(d.supplemental.length
+      ? [{ sign: '+', text: `Supplemental: ${d.supplemental.map((s) => s.name).join(', ')}` }]
+      : []),
+    {
+      sign: '×',
+      text: d.conversion.lossCostMultiplier
+        ? `Loss cost multiplier ${d.conversion.lossCostMultiplier}`
+        : 'Multiplier not filed',
+    },
+    {
+      sign: '=',
+      text: `Rounded to ${d.conversion.roundTo} places${
+        d.conversion.minimumPremium ? `, at least ${d.conversion.minimumPremium}` : ''
+      }`,
+    },
+  ] as { sign: string; text: string; tables?: string[] }[];
+}
 
 export default async function ManualPage({
   params,
@@ -65,15 +115,16 @@ export default async function ManualPage({
   const d = m.document;
   const names = await peopleNames([m.createdBy, m.approvedBy, m.publishedBy]);
   const canApprove = me.permissions.includes('rating:approve');
+  const canManage = me.permissions.includes('rating:manage');
+  const differs = !!run.data && run.data.passed < run.data.total;
+  const agent = differs ? null : (await getAgents())?.find((a) => a.id === PARITY_AGENT);
+  const agentLive = agent?.status === 'active' && !!agent.liveVersion;
+  const toDo = readiness.data?.checks.filter((c) => !c.passed).length ?? 0;
+  const caseCount = cases.data?.items.length ?? 0;
 
   return (
     <>
-      <Link
-        href="/rating/manuals"
-        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg"
-      >
-        <ChevronLeft aria-hidden className="size-4" /> Rate manuals
-      </Link>
+      <BackLink href="/rating/manuals">Rate manuals</BackLink>
       <PageHeader
         eyebrow={`${m.state} · ${m.benefit}`}
         title={`${m.code}, version ${m.version}`}
@@ -84,10 +135,15 @@ export default async function ManualPage({
             <Badge tone={m.status === 'published' ? 'success' : 'primary'}>
               {sentenceCase(m.status)}
             </Badge>
+            {m.status !== 'withdrawn' ? (
+              <ButtonLink href={`/rating/calculator?manual=${m.id}`}>
+                <Calculator aria-hidden className="size-4" /> Try in calculator
+              </ButtonLink>
+            ) : null}
           </>
         }
       />
-      <div className="mb-6 space-y-3">
+      <div className="mb-6 space-y-3 empty:hidden">
         {loaded ? (
           <Notice tone="success" title="Manual loaded">
             It is a draft. A second rating analyst checks the tables against the manual pages and
@@ -109,9 +165,18 @@ export default async function ManualPage({
         ) : null}
       </div>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
-          <CardHeader title="Ready to publish?" />
+      <div className="mb-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader
+            title={m.status === 'published' ? 'Publication' : 'Ready to publish?'}
+            description={
+              m.status === 'published'
+                ? 'This version prices quotes from its effective date.'
+                : toDo
+                  ? `${toDo} check${toDo === 1 ? '' : 's'} still to pass.`
+                  : 'Every check passes.'
+            }
+          />
           <div className="space-y-4 p-5">
             {readiness.data ? (
               <ul className="space-y-3">
@@ -122,10 +187,10 @@ export default async function ManualPage({
                     ) : (
                       <CircleDashed aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
                     )}
-                    <span>
+                    <span className="min-w-0">
                       <span className="font-medium text-fg">{CHECK_LABELS[c.check]}</span>
                       <span className="sr-only">{c.passed ? ': done' : ': not yet'}</span>
-                      <span className="block text-muted">{c.detail}</span>
+                      <span className="block break-words text-muted">{c.detail}</span>
                     </span>
                   </li>
                 ))}
@@ -143,41 +208,63 @@ export default async function ManualPage({
             {m.status === 'approved' && canApprove ? (
               <PublishManualForm manualId={m.id} ready={!!readiness.data?.ready} />
             ) : null}
-            <DescriptionList
-              items={[
-                { term: 'Loaded by', value: nameOf(names, m.createdBy) },
-                { term: 'Loaded', value: <LocalTime iso={m.createdAt} /> },
-                { term: 'Approved by', value: nameOf(names, m.approvedBy) },
-                { term: 'Published by', value: nameOf(names, m.publishedBy) },
-              ]}
-            />
+            <dl className="space-y-2 border-t border-border pt-4 text-sm">
+              {[
+                ['Loaded by', nameOf(names, m.createdBy)],
+                ['Loaded', <LocalTime key="at" iso={m.createdAt} />],
+                ['Approved by', nameOf(names, m.approvedBy)],
+                ['Published by', nameOf(names, m.publishedBy)],
+              ].map(([term, value]) => (
+                <div key={String(term)} className="flex justify-between gap-3">
+                  <dt className="shrink-0 text-muted">{term}</dt>
+                  <dd className="min-w-0 text-right break-words text-fg">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </Card>
 
-        <Card className="lg:col-span-2">
-          <CardHeader title="Formula" />
-          <div className="space-y-2 p-5 text-sm">
-            <p className="font-mono text-xs text-fg">
-              rate = {d.baseLossCost} &times; (trip cost / 100 &times; table {d.exposure.table})
-              &times; {d.variables.map((v) => v.label).join(' × ') || 'no variables'}
-              {d.perilPackage ? ` × peril package (${d.perilPackage.table})` : ''}
-              {d.exclusionWaivers
-                ? ` × removal of exclusions (max ${d.exclusionWaivers.maxCombined})`
-                : ''}
-              {d.supplemental.length ? ' + supplemental benefits' : ''}
+        <Card>
+          <CardHeader
+            title="How a price is built"
+            description="The order the engine works in. Each step links to its table."
+          />
+          <ol className="space-y-2 p-5">
+            {stepsOf(d).map((s, i) => (
+              <li key={i} className="flex gap-3 text-sm">
+                <span
+                  aria-hidden
+                  className="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-muted font-mono text-xs text-muted"
+                >
+                  {s.sign || '1'}
+                </span>
+                <span className="min-w-0 pt-0.5">
+                  <span className="text-fg">{s.text}</span>
+                  {s.tables ? (
+                    <span className="ml-2 text-xs text-muted">
+                      {s.tables.map((id, k) => (
+                        <span key={id}>
+                          {k ? ' or ' : ''}
+                          <a
+                            href={`#table-${id}`}
+                            className="font-mono text-primary hover:underline"
+                          >
+                            {id}
+                          </a>
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {d.minimumTripCost ? (
+            <p className="border-t border-border px-5 py-3 text-sm text-muted">
+              Trip costs from {d.minimumTripCost.from} to {d.minimumTripCost.to} rate as{' '}
+              {d.minimumTripCost.ratesAs}.
             </p>
-            {d.minimumTripCost ? (
-              <p className="text-muted">
-                Trip costs from {d.minimumTripCost.from} to {d.minimumTripCost.to} rate as{' '}
-                {d.minimumTripCost.ratesAs}.
-              </p>
-            ) : null}
-            <p className="text-muted">
-              Loss cost multiplier: {d.conversion.lossCostMultiplier ?? 'not filed'} · minimum
-              premium: {d.conversion.minimumPremium ?? 'none'} · rounded to {d.conversion.roundTo}{' '}
-              places
-            </p>
-          </div>
+          ) : null}
         </Card>
       </div>
 
@@ -186,13 +273,20 @@ export default async function ManualPage({
           title="Parity"
           description="Worked examples from the filed manual and Assurant’s workbooks. Every one must match to the cent."
         />
-        <ParityForms manualId={m.id} canManage={me.permissions.includes('rating:manage')} />
         {run.data ? (
           <>
-            <p className="border-t border-border px-5 pt-4 text-sm">
-              Last run <LocalTime iso={run.data.ranAt} />: <strong>{run.data.passed}</strong> of{' '}
-              {run.data.total} cases match.
-            </p>
+            <div className="space-y-2 px-5 py-4">
+              <p className="text-sm">
+                Last run <LocalTime iso={run.data.ranAt} />: <strong>{run.data.passed}</strong> of{' '}
+                {run.data.total} cases match.
+              </p>
+              <div aria-hidden className="h-2 overflow-hidden rounded-full bg-danger-soft">
+                <div
+                  className="h-full rounded-full bg-success"
+                  style={{ width: `${(run.data.passed / Math.max(run.data.total, 1)) * 100}%` }}
+                />
+              </div>
+            </div>
             <Table caption="Parity results">
               <THead>
                 <tr>
@@ -203,50 +297,63 @@ export default async function ManualPage({
                 </tr>
               </THead>
               <tbody>
-                {run.data.results.map((r) => (
-                  <TR key={r.caseId}>
-                    <TD>
-                      {r.passed ? (
-                        <Badge tone="success">Match</Badge>
-                      ) : (
-                        <Badge tone="danger">Differs</Badge>
-                      )}{' '}
-                      {r.name}
-                    </TD>
-                    <TD className="text-right font-mono text-xs">{r.expectedAmount}</TD>
-                    <TD className="text-right font-mono text-xs">{r.actualAmount ?? '—'}</TD>
-                    <TD className="text-xs text-muted">
-                      {r.error ??
-                        (r.factorDifferences.length
-                          ? r.factorDifferences
-                              .map(
-                                (f) =>
-                                  `${f.step}: expected ${f.expected}, engine ${f.actual ?? 'none'}`,
-                              )
-                              .join('; ')
-                          : r.passed
-                            ? '—'
-                            : 'Amount differs')}
-                    </TD>
-                  </TR>
-                ))}
+                {[...run.data.results]
+                  .sort((a, b) => Number(a.passed) - Number(b.passed))
+                  .map((r) => (
+                    <TR key={r.caseId}>
+                      <TD>
+                        {r.passed ? (
+                          <Badge tone="success">Match</Badge>
+                        ) : (
+                          <Badge tone="danger">Differs</Badge>
+                        )}{' '}
+                        {r.name}
+                      </TD>
+                      <TD className="text-right font-mono text-xs">{r.expectedAmount}</TD>
+                      <TD className="text-right font-mono text-xs">{r.actualAmount ?? '—'}</TD>
+                      <TD className="text-xs text-muted">
+                        {r.error ??
+                          (r.factorDifferences.length
+                            ? r.factorDifferences
+                                .map(
+                                  (f) =>
+                                    `${f.step}: expected ${f.expected}, engine ${f.actual ?? 'none'}`,
+                                )
+                                .join('; ')
+                            : r.passed
+                              ? '—'
+                              : 'Amount differs')}
+                      </TD>
+                    </TR>
+                  ))}
               </tbody>
             </Table>
+            {canManage ? (
+              <details className="border-t border-border">
+                <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-primary">
+                  Import more cases or run again
+                </summary>
+                <ParityForms manualId={m.id} canManage={canManage} />
+              </details>
+            ) : null}
           </>
         ) : (
-          <p className="border-t border-border px-5 py-4 text-sm text-muted">
-            {cases.data?.items.length
-              ? `${cases.data.items.length} cases, not run yet.`
-              : 'No parity cases yet.'}
-          </p>
+          <>
+            <p className="px-5 py-4 text-sm text-muted">
+              {caseCount
+                ? `${caseCount} case${caseCount === 1 ? '' : 's'}, not run yet.`
+                : 'No parity cases yet.'}
+            </p>
+            <ParityForms manualId={m.id} canManage={canManage} />
+          </>
         )}
       </Card>
 
-      {run.data && run.data.passed < run.data.total ? (
+      {differs ? (
         <AgentProposals
           subjectId={m.id}
           kind="parity_explanation"
-          agentId="AG-03"
+          agentId={PARITY_AGENT}
           agentName="Rating Parity and Explanation"
           question={`Explain the parity differences of rate manual ${m.id} (${m.code}, version ${m.version}).`}
           askLabel="Ask for an explanation"
@@ -256,46 +363,32 @@ export default async function ManualPage({
           }
           asked={asked}
         />
+      ) : agent ? (
+        <div className="ai-ring mb-6 flex items-start gap-3 rounded-2xl p-4">
+          <AgentMark />
+          <p className="min-w-0 text-sm text-muted">
+            <span className="font-semibold text-fg">{agent.name}</span>{' '}
+            <Badge tone={agentLive ? 'success' : 'neutral'}>
+              {agentLive ? 'Live' : 'Not released'}
+            </Badge>
+            <span className="mt-0.5 block">
+              {agentLive
+                ? 'When a parity case differs, ask it here to find where the engine and the workbook part ways.'
+                : 'Once released, it can explain where the engine and the workbook differ for a failed case.'}
+              {me.permissions.includes('agents:read') ? (
+                <>
+                  {' '}
+                  <Link href={`/agents/${agent.id}`} className="text-primary hover:underline">
+                    About this agent
+                  </Link>
+                </>
+              ) : null}
+            </span>
+          </p>
+        </div>
       ) : null}
-      <Card>
-        <CardHeader title={`Tables (${d.tables.length})`} />
-        {d.tables.length === 0 ? (
-          <EmptyState title="No tables" />
-        ) : (
-          <div className="divide-y divide-border">
-            {d.tables.map((t) => (
-              <section key={t.id} aria-label={`Table ${t.id}`} className="px-5 py-4">
-                <h3 className="text-sm font-semibold text-fg">
-                  {t.id} · {t.name} <span className="font-normal text-muted">(page {t.page})</span>
-                </h3>
-                <p className="mb-2 text-xs text-muted">
-                  {t.keys
-                    .map(
-                      (k) =>
-                        `${(RATING_INPUT_LABELS as Record<string, string>)[k.input] ?? k.input} (${k.match === 'band' ? 'band lower bound' : 'exact'})`,
-                    )
-                    .join(' by ')}
-                  {t.unused ? ` · unused ${t.unused}` : ''}
-                  {t.unknown ? ` · unknown ${t.unknown}` : ''}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {t.rows.slice(0, 120).map((r, i) => (
-                    <span
-                      key={i}
-                      className="rounded-md border border-border px-2 py-1 font-mono text-[11px] text-fg"
-                    >
-                      {r.keys.join(' · ')} &rarr; {r.factor}
-                    </span>
-                  ))}
-                  {t.rows.length > 120 ? (
-                    <span className="text-xs text-muted">and {t.rows.length - 120} more</span>
-                  ) : null}
-                </div>
-              </section>
-            ))}
-          </div>
-        )}
-      </Card>
+
+      <ManualTables tables={d.tables} />
     </>
   );
 }

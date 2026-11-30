@@ -307,10 +307,21 @@ so the page shows none.
 - The plan and underwriting end-to-end specs did **not** complete: the computer was too busy to open
   the browser or sign in within the time limits. Testing then moved to the cloud at the user's request.
 
+## 9. Rating calculator and rate manuals, 2026-11-30
+
+| Severity | What a user experienced | Fix |
+| --- | --- | --- |
+| Major | The calculator asked about 30 questions whatever the manual used, and wanted codes typed in a special format ("DEATH:self\|family_member"). | Choosing a manual asks only what its tables read, offers the manual's own values, and lets covered reasons, removed exclusions and uncollected items be ticked. "Published manual in effect" still asks everything. |
+| Major | The result was a long table; what raised or lowered the price had to be worked out. | The price, the formula's four figures, then each factor with its effect, then the full worksheet. A changed input marks the price as out of date. |
+| Minor | Ratings cleared fields; on narrow screens the new price sat out of view. | Fields keep what was typed; the price is brought into view. |
+| Major | The manual list did not say what was waiting for whom. | Views by status, progress for each manual, and the next step ("You can approve it"). |
+| Major | A manual's page showed its formula as one line of symbols and its tables as hundreds of chips. | The formula as ordered steps linked to tables; tables as readable grids with a finder; failed parity cases first; the parity agent shown with its true state. |
+
 ## Left to do
 
 - The sign-in page’s look is Keycloak’s theme (`infra/`), outside the workbench.
-- Deeper redesign of the other pages listed in section 7, starting with the rating calculator and rate manuals.
+- Deeper redesign of the other pages listed in section 7: forms and variable maps, reference data, card
+  programmes and feeds, billing and compliance.
 - A plan version whose benefits were saved before the underwriter field existed does not open (API,
   `apps/api/src/routes/plans.ts`).
 - Taking or assigning several queue items at once.
