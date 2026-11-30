@@ -223,6 +223,7 @@ async function readiness(tx: Tx, rs: RuleSetRow) {
 interface ReferralRow {
   id: string;
   case_ref: string;
+  subject: string;
   kind: 'underwriting' | 'sanctions';
   stage: 'quote' | 'bind' | 'change' | 'refund';
   status: 'open' | 'approved' | 'declined';
@@ -236,9 +237,13 @@ interface ReferralRow {
   decided_at: Date | null;
   decision_reason: string | null;
 }
+/** The columns of a referral, with who the case is about. */
+const REFERRAL_COLUMNS = '*, underwriting.case_subject(case_ref) AS subject';
+
 const toReferral = (r: ReferralRow): Referral => ({
   id: r.id,
   caseRef: r.case_ref,
+  subject: r.subject,
   kind: r.kind,
   stage: r.stage,
   status: r.status,
@@ -1017,7 +1022,7 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
     async (request) => {
       const { rows } = await withTx(deps.pool, request.ctx, (tx) =>
         tx.query<ReferralRow>(
-          `SELECT * FROM underwriting.referrals WHERE ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR kind = $2)
+          `SELECT ${REFERRAL_COLUMNS} FROM underwriting.referrals WHERE ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR kind = $2)
             ORDER BY (status = 'open') DESC, created_at ASC LIMIT 200`,
           [request.query.status ?? null, request.query.kind ?? null],
         ),
@@ -1045,9 +1050,10 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
     async (request) =>
       withTx(deps.pool, request.ctx, async (tx) => {
         const r = (
-          await tx.query<ReferralRow>(`SELECT * FROM underwriting.referrals WHERE id = $1`, [
-            request.params.referralId,
-          ])
+          await tx.query<ReferralRow>(
+            `SELECT ${REFERRAL_COLUMNS} FROM underwriting.referrals WHERE id = $1`,
+            [request.params.referralId],
+          )
         ).rows[0];
         if (!r) throw notFound('The referral');
         return toReferral(r);
@@ -1074,7 +1080,7 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
       withTx(deps.pool, request.ctx, async (tx) => {
         const cur = (
           await tx.query<ReferralRow>(
-            `SELECT * FROM underwriting.referrals WHERE id = $1 FOR UPDATE`,
+            `SELECT ${REFERRAL_COLUMNS} FROM underwriting.referrals WHERE id = $1 FOR UPDATE`,
             [request.params.referralId],
           )
         ).rows[0];
@@ -1084,7 +1090,7 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
           throw forbidden('A referral is decided by a person.');
         const r = (
           await tx.query<ReferralRow>(
-            `UPDATE underwriting.referrals SET status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 WHERE id = $1 RETURNING *`,
+            `UPDATE underwriting.referrals SET status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 WHERE id = $1 RETURNING ${REFERRAL_COLUMNS}`,
             [cur.id, request.body.decision, request.ctx.principal.subject, request.body.reason],
           )
         ).rows[0]!;

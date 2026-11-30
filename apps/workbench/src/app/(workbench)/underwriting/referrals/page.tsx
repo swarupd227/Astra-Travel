@@ -74,10 +74,13 @@ export default async function ReferralsPage({
                   <TD>
                     <Link
                       href={`/underwriting/referrals/${r.id}`}
-                      className="font-mono text-xs font-medium text-fg hover:text-primary hover:underline"
+                      className="font-medium text-fg hover:text-primary hover:underline"
                     >
-                      {r.caseRef}
+                      {r.subject}
                     </Link>
+                    {r.subject !== r.caseRef ? (
+                      <span className="mt-0.5 block font-mono text-xs text-muted">{r.caseRef}</span>
+                    ) : null}
                   </TD>
                   <TD>{r.kind === 'sanctions' ? 'Sanctions hold' : 'Underwriting'}</TD>
                   <TD>{sentenceCase(r.stage)}</TD>

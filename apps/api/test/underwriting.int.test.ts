@@ -594,7 +594,8 @@ describe('evaluation (E03-F01 to E03-F04)', () => {
     expect(held.outcome).toBe('held');
     expect(held.screening.possibleMatches[0]).toMatchObject({ uid: '9001', score: 1 });
     const referral = (await send('GET', `/v1/referrals/${held.referralId}`, uw2)).json();
-    expect(referral).toMatchObject({ kind: 'sanctions', status: 'open' });
+    // A caller's own reference is its own name for the case.
+    expect(referral).toMatchObject({ kind: 'sanctions', status: 'open', subject: 'BIND-1' });
     expect(referral.summary).toContain('Possible sanctions match');
     expect(
       (await bind({ firstName: 'Z.', lastName: 'Testburg', dateOfBirth: '1970-03-12' })).json()

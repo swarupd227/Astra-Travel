@@ -360,6 +360,8 @@ describe('the work queue (E11-F02-S01)', () => {
     const task = queue.items.find((x: { sourceId: string }) => x.sourceId === referralId);
     expect(task).toMatchObject({
       sourceType: 'referral',
+      // Named for the traveller, not for the quote's identifier.
+      title: 'Referral: Dan Dear',
       priority: 'high',
       targetHours: 24,
       timer: 'on_track',

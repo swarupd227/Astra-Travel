@@ -57,8 +57,8 @@ export default async function ReferralPage({
       <BackLink href="/underwriting/referrals">Referrals</BackLink>
       <PageHeader
         eyebrow={sanctions ? 'Sanctions hold' : 'Underwriting referral'}
-        title={r.caseRef}
-        description={`${sentenceCase(r.stage)}${r.evaluation.preview ? ' · evaluated as a preview' : ''}`}
+        title={r.subject}
+        description={`${sentenceCase(r.stage)}${r.evaluation.preview ? ' · evaluated as a preview' : ''}${r.subject !== r.caseRef ? ` · case reference ${r.caseRef}` : ''}`}
         actions={
           <Badge
             tone={r.status === 'open' ? 'warning' : r.status === 'approved' ? 'success' : 'neutral'}

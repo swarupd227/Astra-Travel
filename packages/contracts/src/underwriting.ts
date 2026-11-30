@@ -357,6 +357,8 @@ export const REFERRAL_KINDS = ['underwriting', 'sanctions'] as const;
 export const ReferralSchema = z.object({
   id: z.uuid(),
   caseRef: z.string(),
+  /** Who the case is about: the travellers, and the policy number when there is one. Otherwise the case reference. */
+  subject: z.string(),
   kind: z.enum(REFERRAL_KINDS),
   stage: z.enum(STAGES),
   status: z.enum(['open', 'approved', 'declined']),

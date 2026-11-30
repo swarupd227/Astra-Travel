@@ -448,6 +448,7 @@ describe('bind (E04-F02) and the policy record (E05)', () => {
       expect.objectContaining({
         id: referralId,
         caseRef: q.id,
+        subject: 'Dan Dear',
         kind: 'underwriting',
         stage: 'bind',
       }),

@@ -75,6 +75,7 @@ const holds = async (policyId: string) =>
     (await get('/v1/referrals?kind=sanctions', underwriter)).json().items as {
       id: string;
       caseRef: string;
+      subject: string;
       stage: string;
       status: string;
     }[]
@@ -110,6 +111,8 @@ describe('screening at change (E14-F03-S02)', () => {
     const [hold, ...more] = await holds(p.id);
     expect(more).toEqual([]);
     expect(hold).toMatchObject({ stage: 'change', status: 'open' });
+    // Named for the policy and who is on it, not for the case reference.
+    expect(hold!.subject).toMatch(/^ATP-\d{4}-\d+ · Clean Person$/);
     // Trying to make it anyway is refused and does not raise a second hold.
     expect((await apply(p.id, rename(p.travellerId), '0.00')).statusCode).toBe(412);
     expect(await holds(p.id)).toHaveLength(1);
