@@ -1,6 +1,5 @@
 'use client';
 
-import clsx from 'clsx';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 /** Past this many columns a table is a grid of figures, which reads better scrolled than stacked. */
@@ -49,7 +48,8 @@ export function StackTable({ caption, children }: { caption: string; children: R
   }, []);
 
   return (
-    <table ref={ref} className={clsx('w-full border-collapse text-left text-sm')}>
+    // Stacked from the first paint, so a slow phone never shows the wide layout first.
+    <table ref={ref} className="stack w-full border-collapse text-left text-sm">
       <caption className="sr-only">{caption}</caption>
       {children}
     </table>

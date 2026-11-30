@@ -53,6 +53,11 @@ const config: NextConfig = {
     serverActions: { bodySizeLimit: '100mb' },
     proxyClientMaxBodySize: '100mb',
   },
+  // Policy search moved onto the Policies page. Forwarding here answers at once, keeping any ?q=;
+  // a redirect from a page would only happen after its loading outline had been sent.
+  async redirects() {
+    return [{ source: '/search', destination: '/policies', permanent: false }];
+  },
   async headers() {
     return [
       {

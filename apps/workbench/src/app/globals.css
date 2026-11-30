@@ -141,6 +141,18 @@
   }
 }
 
+/*
+ * iPhones zoom the page when a field with text under 16px is tapped, and leave it zoomed. On phones
+ * and touch screens every field uses 16px, whatever size it has on a desktop.
+ */
+@media (max-width: 767.98px), (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* On a phone, a table reads as a list of records: each value under its column's heading. */
 @media (max-width: 639.98px) {
   table.stack,

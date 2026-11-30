@@ -22,7 +22,11 @@ export function Conversation({ variant }: { variant: 'page' | 'panel' }) {
   }, [turns]);
 
   useEffect(() => {
-    if (panel) inputRef.current?.focus();
+    // On a touch screen focusing the box opens the keyboard over the suggestions, so it waits for a tap.
+    // Hover is asked too: some phones describe their pointer as precise.
+    if (panel && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      inputRef.current?.focus();
+    }
   }, [panel]);
 
   const submit = (text: string) => {

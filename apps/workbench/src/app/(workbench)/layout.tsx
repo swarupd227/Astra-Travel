@@ -73,7 +73,8 @@ export default async function WorkbenchLayout({ children }: { children: React.Re
         </a>
         <Sidebar navigation={navigation} defaultOpen={defaultOpen} environment={environment} />
         <CopilotShift>
-          <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface/85 px-3 backdrop-blur sm:gap-4 sm:px-6 lg:px-8">
+          {/* Solid on phones: without the blur some of them cannot draw, text shows through. */}
+          <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-surface px-3 sm:gap-4 sm:px-6 lg:bg-surface/85 lg:px-8 lg:backdrop-blur">
             <div className="flex items-center gap-1 lg:hidden">
               <MobileNav
                 navigation={navigation}

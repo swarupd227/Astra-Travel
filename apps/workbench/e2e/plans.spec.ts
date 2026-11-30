@@ -116,10 +116,10 @@ test('a base plan is built within the filed ranges, approved by a second person,
 
   // Including the benefit asks for its maximum; a value outside the filed range is refused with the range.
   await page.getByRole('checkbox', { name: 'Accident and Sickness Medical Expense' }).check();
-  const values = page.locator('section', {
-    has: page.getByRole('heading', { name: 'Values', exact: true }),
-  });
-  const amount = values.getByRole('spinbutton').first();
+  const amount = page
+    .getByRole('group', { name: 'Accident and Sickness Medical Expense' })
+    .getByRole('spinbutton')
+    .first();
   await amount.fill('600000');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(

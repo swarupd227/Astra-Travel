@@ -143,7 +143,7 @@ async function statePlan(page: Page, run: string): Promise<string> {
   await expect(page.getByText('Plan created')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('checkbox', { name: 'Accident and Sickness Medical Expense' }).check();
   await page
-    .locator('section', { has: page.getByRole('heading', { name: 'Values', exact: true }) })
+    .getByRole('group', { name: 'Accident and Sickness Medical Expense' })
     .getByRole('spinbutton')
     .first()
     .fill('50000');

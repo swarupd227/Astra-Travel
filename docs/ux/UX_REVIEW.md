@@ -190,7 +190,7 @@ calculator, forms and variable maps, reference data, card programmes and feeds, 
 - 24 record pages pass axe, with no sideways scrolling or console errors, in light, dark and on a
   phone width.
 - Not checked: the referral, rule set and billing record pages (no such record was found locally),
-  a real Copilot answer, a production build and screen readers.
+  a real Copilot answer and screen readers.
 
 ### Found outside the workbench: not fixed
 
@@ -212,13 +212,107 @@ Done when:
   links work by touch on both;
 - results and screenshots are recorded here.
 
-State: layouts are checked with Chromium device emulation only. No Android SDK or emulator is
-installed on the build machine, and the iOS simulator needs a Mac with Xcode.
+State, 2026-11-28: **done for Android; iOS covered by Safari's engine only.**
+
+| | Android | iPhone stand-in |
+| --- | --- | --- |
+| What ran | Android 14 emulator, Chrome 113, real touch events | Playwright WebKit 27.2 with iPhone 14 settings (not iOS, not a simulator) |
+| Journeys | Sign in and out, navigation, search, Copilot, new quote, on-screen keyboard, policy record, PDF, change window, traveller purchase | The same, without the on-screen keyboard |
+| Every listed screen | 43 of 43 fit the screen with no console errors | 42 of 43; the Home miss was a timing clash in the test, and Home passed on its own |
+
+Screens: [Android](screenshots/06-android.jpg) (taken before the three Android fixes),
+[iPhone stand-in](screenshots/06-iphone-webkit.jpg).
+
+### Found on phones and fixed
+
+| Severity | What a user experienced | Fix |
+| --- | --- | --- |
+| Major | iPhone: tapping a field zoomed the page and left it zoomed (17 screens). | Fields use 16px text on phones and touch screens. |
+| Major | Android: pages with a country list rebuilt themselves and logged an error, because the phone names some countries differently from the server. | Country names are a fixed list. |
+| Major | Android: opening the Copilot raised the keyboard over its suggested questions. | The box waits for a tap on touch devices. |
+| Minor | Android: page text showed through the top bar while scrolling. | The bar is solid on phones. |
+| Minor | A slow phone showed tables in their desktop layout for a moment. | Tables stack from the first paint. |
+
+### Not covered
+
+- **A real iOS test.** Apple's simulator needs a Mac with Xcode. Run it there, or on an iPhone
+  against the deployed environment.
+- Real handsets, other Android versions, tablets in a simulator, and landscape.
+- The sign-in page is Keycloak's default look on the local stack.
+
+The production build of the workbench succeeds (first run 2026-11-28).
+
+## Verification of the phone fixes, 2026-11-28 and 29
+
+- Type check, ESLint and Prettier pass; the production build succeeds.
+- End-to-end, the six spec files the changes touch (accounts, channels, policies, underwriting, work
+  queue, workbench): all 17 runnable tests have passed on this code, on desktop and phone profiles;
+  9 are skipped by design on the phone profile. They did not all pass in one run:
+  - the full run passed 16 and failed the desktop screen sweep: `/search` forwarded only after the
+    loading outline had been sent. It now forwards in `next.config.ts`, and the sweep passes;
+  - the next rerun was spoiled by the computer going into standby; the tests it hit passed when
+    rerun with the computer kept awake.
+- The earliest run failed on the card programme journey: the page showed the feed as "Received" for
+  60 seconds although the database had processed it in about 2. The cause was not established
+  (probably slow reloads on a busy machine); the journey passed in the later full run.
+- For these runs and the build, the app used the system font: the Inter download from Google was too
+  slow on this network. The file was restored afterwards.
+- The rule set record page passes axe, with no sideways scrolling, in light, dark and phone width.
+- Not rerun since the phone fixes: the billing, catalogue, documents, feed mapping, model connection,
+  plans, rating, servicing and studio specs (all passed on commit `87a0000`).
+- Still unchecked: the referral and premium record pages (the local database holds neither), a real
+  Copilot answer, screen readers, and iOS itself.
+
+### Found while testing, fixed on 2026-11-29: the font download
+
+The font came from Google when the app was started or built. When that download was slow or
+blocked, the development server failed every page, and a build depended on it too (this predated the
+redesign). The Inter files are now in `apps/workbench/src/app/fonts`, loaded with `next/font/local`:
+
+- the seven files are the ones the app had already downloaded from Google (Inter 4.001, one per
+  character subset), so the glyphs are the same;
+- on the running app all seven load from the app itself, Latin alone is preloaded, text is drawn in
+  Inter, and the browser asks Google for nothing;
+- type check, ESLint, Prettier and the production build pass; the build holds all seven files
+  unchanged and names Google Fonts nowhere (the end-to-end specs were not rerun for this change);
+- the stand-in shown while the font loads is now sized from the file itself, which differs from the
+  earlier values by under 1%;
+- Inter's licence (SIL Open Font License 1.1) is beside the files as `OFL.txt`, taken from the
+  Google Fonts repository.
+
+## 8. Plan builder, 2026-11-30
+
+The page for one plan version (`/plans/versions/…`).
+
+| Severity | What a user experienced | Fix |
+| --- | --- | --- |
+| Major | Choosing a benefit showed its amounts far away in a separate "Values" list, named only by variable (`tc_max`). | Amounts sit under their benefit or upgrade, named as the catalogue names them ("Maximum", "Per day", a sub-limit), with the variable and filed range beside. An amount shared by two benefits is entered once. |
+| Major | "3 things to finish" appeared without saying which; the messages were scattered down a long page. | A list at the top of what is left, each line opening the right part and field. |
+| Major | One very long page of six cards; approval scrolled away. | Approval or publication stays at the top; the draft is in four parts (benefits and amounts, covered reasons, conditions, cover dates), each showing what it holds and what is left. |
+| Major | Nothing showed whether changes were saved; closing the tab lost them without a word. | "Unsaved changes", undo, a warning on leaving the browser page, and amounts outside the filed range flagged while typing. |
+| Minor | Approved and published versions were forms full of greyed-out controls. | They read as text, showing only what the plan includes. |
+| Minor | Underwriters shown as codes; truncated drop-downs and placeholders. | Full names; labelled fields that fit. |
+
+The checks are the platform's own rules, run when the draft is saved. No AI agent works on plans yet,
+so the page shows none.
+
+### Checked
+
+- Type check, ESLint and Prettier pass.
+- Locally, in light, dark and phone width: accessibility, no sideways scrolling, no console errors,
+  unsaved changes and undo, a refused save and the jump to its field, a successful save, each part,
+  arrow keys between parts, and approved and published versions read as text. All passed.
+- Three small layout changes followed (approval panel order on a phone, its list of people and dates,
+  one placeholder) and were not walked through again locally.
+- The plan and underwriting end-to-end specs did **not** complete: the computer was too busy to open
+  the browser or sign in within the time limits. Testing then moved to the cloud at the user's request.
 
 ## Left to do
 
 - The sign-in page’s look is Keycloak’s theme (`infra/`), outside the workbench.
-- Deeper redesign of the pages listed in section 7, starting with the plan builder and rating calculator.
+- Deeper redesign of the other pages listed in section 7, starting with the rating calculator and rate manuals.
+- A plan version whose benefits were saved before the underwriter field existed does not open (API,
+  `apps/api/src/routes/plans.ts`).
 - Taking or assigning several queue items at once.
 - Say on Home when no model key is saved, since an agent still shows "Live".
 - A set-up checklist for an empty environment.
