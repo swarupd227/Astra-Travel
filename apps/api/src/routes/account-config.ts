@@ -12,6 +12,7 @@ import {
   CreateLicenceSchema,
   DecideSegmentSchema,
   GoLiveSchema,
+  IntegrationTestReportSchema,
   LICENCE_ALERT_DAYS,
   LicenceSchema,
   OnboardingSchema,
@@ -30,6 +31,7 @@ import {
   FileTooLargeError,
   notFound,
   publishEvent,
+  systemContext,
   withTx,
   writeAudit,
   type Tx,
@@ -38,6 +40,7 @@ import { extractText, UnreadableDocumentError } from '@astra/studio';
 import type { AppDeps } from '../app';
 import { commonErrors } from './shared';
 import { onboardingStatus } from '../accounts/config';
+import { integrationTests } from '../accounts/integration-tests';
 
 /** Account profile, segment, collected variables, licences, onboarding, contract documents and the sandbox (E07). Design: docs/adr/0014. */
 
@@ -900,6 +903,36 @@ export const accountConfigRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, d
   );
 
   // ---------------- Sandbox (E07-F03-S02) ----------------
+
+  app.get(
+    '/v1/accounts/:id/sandbox/tests',
+    {
+      config: { tenancy: 'account', permission: 'accounts:read' },
+      schema: {
+        tags: ['Account setup'],
+        summary:
+          'The integration tests the account must pass in its sandbox, and which it has (E14-F03-S06)',
+        description:
+          'Each test passes when the platform has recorded the account’s own system doing it with sandbox credentials, or its webhook endpoint accepting an event. Give the live account’s ID, or the sandbox account’s ID when calling with sandbox credentials.',
+        params: idParams,
+        response: { 200: IntegrationTestReportSchema, ...commonErrors },
+      },
+    },
+    async (request) => {
+      // The caller must be able to see the account asked about; the report then reads the live account and its twin.
+      await withTx(deps.pool, request.ctx, (tx) => mustSee(tx, request.params.id));
+      const reader = systemContext('integration-tests', request.ctx.correlationId);
+      return withTx(deps.pool, reader, async (tx) => {
+        const parent = (
+          await tx.query<{ sandbox_of: string | null }>(
+            `SELECT sandbox_of FROM platform.accounts WHERE id = $1`,
+            [request.params.id],
+          )
+        ).rows[0]?.sandbox_of;
+        return integrationTests(tx, parent ?? request.params.id);
+      });
+    },
+  );
 
   app.get(
     '/v1/accounts/:id/sandbox',

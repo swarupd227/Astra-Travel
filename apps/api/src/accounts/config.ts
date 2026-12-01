@@ -1,6 +1,7 @@
 import type { Onboarding, OnboardingItem, RatingInput } from '@astra/contracts';
 import { ONBOARDING_ITEMS, ONBOARDING_LABELS } from '@astra/contracts';
 import type { Tx } from '@astra/platform';
+import { integrationTests } from './integration-tests';
 
 /**
  * What an account is configured to do, as the quote, bind and go-live read it (E07). Design: docs/adr/0014.
@@ -196,25 +197,24 @@ export async function onboardingStatus(
       }
     : { complete: false, detail: 'A rating analyst records which variables the account collects.' };
 
-  if (acc.twin) {
-    const t = (
-      await tx.query<{ quotes: string; policies: string }>(
-        `SELECT (SELECT count(*) FROM policies.quotes WHERE account_id = $1)::text AS quotes, (SELECT count(*) FROM policies.policies WHERE account_id = $1)::text AS policies`,
-        [acc.twin],
-      )
-    ).rows[0]!;
-    items.tested =
-      Number(t.policies) > 0
-        ? {
-            complete: true,
-            detail: `The sandbox has made ${t.quotes} quote${t.quotes === '1' ? '' : 's'} and bound ${t.policies} polic${t.policies === '1' ? 'y' : 'ies'}.`,
-          }
-        : { complete: false, detail: 'The sandbox has not yet bound a policy through the API.' };
-  } else
-    items.tested = {
-      complete: false,
-      detail: 'Create the sandbox, issue its credentials and bind a test policy.',
-    };
+  const report = await integrationTests(tx, accountId);
+  const open = report.tests.filter((t) => !t.passed);
+  items.tested = !acc.twin
+    ? {
+        complete: false,
+        detail: 'Create the sandbox, issue its credentials and run the integration tests.',
+      }
+    : !report.integrationMethod
+      ? {
+          complete: false,
+          detail: 'Choose how the account integrates; its tests follow from that.',
+        }
+      : report.passed
+        ? { complete: true, detail: `All ${report.tests.length} sandbox tests have passed.` }
+        : {
+            complete: false,
+            detail: `Not yet passed with the sandbox’s own credentials: ${open.map((t) => t.label.toLowerCase()).join(', ')}.`,
+          };
 
   const list = ONBOARDING_ITEMS.map((item) => ({
     item,

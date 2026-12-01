@@ -3,6 +3,7 @@
  * the quotes, policies, changes, cancellations, referrals and billing batches that make the screens look used.
  */
 import { FeedProcessor } from '@astra/card';
+import { BOOKING_COLUMNS } from '@astra/contracts';
 import { createLogger, systemContext, withTx } from '@astra/platform';
 import { ApiError, type Actor, type Client, type Json } from './client';
 import {
@@ -41,7 +42,112 @@ async function register(c: Client, code: string, name: string, kind: string): Pr
   return created.id as string;
 }
 
-/** The rest of the checklist, ending with a test policy in the account's sandbox, and then going live. */
+/**
+ * The integration tests of the account's own system in its sandbox (E14-F03-S06), made through the public API as a
+ * partner principal of that sandbox, as its issued credentials would be. The platform judges them from what it records.
+ */
+async function integrationTest(
+  c: Client,
+  id: string,
+  account: SampleAccount,
+  sandboxId: string,
+  state: string,
+  planCode: string,
+): Promise<void> {
+  const report = await c.call(PEOPLE.accounts, 'GET', `/v1/accounts/${id}/sandbox/tests`);
+  if (report.passed) return;
+  const system: Actor = {
+    sub: `sample-integration-${account.code}`,
+    role: 'partner_developer',
+    name: `${account.name} integration`,
+    accountId: sandboxId,
+  };
+  const bought = today();
+  const traveller = {
+    firstName: 'Sandbox',
+    lastName: `Check ${account.code}`,
+    dateOfBirth: '1984-04-12',
+    costPerTraveller: '1800',
+  };
+  const trip = {
+    purchaseDate: bought,
+    initialDepositDate: bought,
+    departureDate: addDays(bought, 30),
+    returnDate: addDays(bought, 37),
+    destinations: [{ country: 'MX', region: 'Canada and Mexico' }],
+  };
+  const quote = await c.call(system, 'POST', '/v1/quotes', {
+    accountId: sandboxId,
+    planCode,
+    state,
+    travellers: [traveller],
+    trip,
+  });
+  const reference = `SBX-${quote.id.slice(0, 13)}`;
+  if (account.integration === 'files') {
+    const row: Record<(typeof BOOKING_COLUMNS)[number], string> = {
+      booking_ref: reference,
+      plan_code: planCode,
+      state,
+      first_name: traveller.firstName,
+      last_name: traveller.lastName,
+      date_of_birth: traveller.dateOfBirth,
+      trip_cost: traveller.costPerTraveller,
+      departure_date: trip.departureDate,
+      return_date: trip.returnDate,
+      destination_country: trip.destinations[0]!.country,
+      destination_region: trip.destinations[0]!.region,
+      optional_benefits: '',
+      purchaser_name: 'Sandbox Check',
+      purchaser_email: '',
+      payment_reference: reference,
+      payment_amount: quote.premium.total,
+      disclosure_version: quote.disclosure?.version ?? '',
+      acknowledged_by: 'Sandbox Check',
+      able_to_travel: 'true',
+    };
+    const quoted = (v: string) => (/[,"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const csv = [BOOKING_COLUMNS.join(','), BOOKING_COLUMNS.map((k) => quoted(row[k])).join(',')];
+    await c.call(system, 'POST', '/v1/booking-files?fileName=sandbox-test.csv', csv.join('\n'), {
+      contentType: 'text/csv',
+    });
+    return;
+  }
+  const policy = await c.call(system, 'POST', `/v1/quotes/${quote.id}/bind`, {
+    ableToTravel: true,
+    acknowledgement: {
+      disclosureVersion: quote.disclosure?.version,
+      acknowledgedBy: 'Sandbox Check',
+    },
+    payment: { reference, amount: quote.premium.total },
+    purchaser: { name: 'Sandbox Check' },
+  });
+  if (account.integration === 'widget') return;
+  const documents = await c.call(system, 'GET', `/v1/policies/${policy.id}/documents`);
+  const issued = (documents.items as Json[]).find((d) => d.status === 'issued');
+  if (issued) await c.call(system, 'GET', `/v1/documents/${issued.id}/file`);
+  for (const request of [
+    {
+      type: 'change_destinations',
+      reason: 'Integration test change.',
+      destinations: [{ country: 'CA', region: 'Canada and Mexico' }],
+    },
+    { type: 'cancel', reason: 'Integration test cancellation.', noLoss: true },
+  ]) {
+    const preview = await c.call(
+      system,
+      'POST',
+      `/v1/policies/${policy.id}/servicing/preview`,
+      request,
+    );
+    await c.call(system, 'POST', `/v1/policies/${policy.id}/servicing`, {
+      request,
+      confirmAmount: preview.confirmAmount,
+    });
+  }
+}
+
+/** The rest of the checklist, ending with the sandbox integration tests, and then going live. */
 async function goLive(
   c: Client,
   id: string,
@@ -55,41 +161,11 @@ async function goLive(
   });
   await c.call(PEOPLE.accounts, 'POST', `/v1/accounts/${id}/sandbox`, undefined, { allow: [409] });
   const sandbox = await c.call(PEOPLE.accounts, 'GET', `/v1/accounts/${id}/sandbox`);
-  if (!sandbox.policies) {
-    const state = sellsIn[0]!;
-    const bought = today();
-    const quote = await c.call(PEOPLE.accounts, 'POST', '/v1/quotes', {
-      accountId: sandbox.accountId,
-      planCode: plans.find((p) => p.state === state && p.tier === 'essential')!.code,
-      state,
-      travellers: [
-        {
-          firstName: 'Sandbox',
-          lastName: `Check ${account.code}`,
-          dateOfBirth: '1984-04-12',
-          costPerTraveller: '1800',
-        },
-      ],
-      trip: {
-        purchaseDate: bought,
-        initialDepositDate: bought,
-        departureDate: addDays(bought, 30),
-        returnDate: addDays(bought, 37),
-        destinations: [{ country: 'MX', region: 'Canada and Mexico' }],
-      },
-    });
-    await c.call(PEOPLE.accounts, 'POST', `/v1/quotes/${quote.id}/bind`, {
-      ableToTravel: true,
-      acknowledgement: {
-        disclosureVersion: quote.disclosure?.version,
-        acknowledgedBy: 'Sandbox Check',
-      },
-      payment: { reference: `SBX-${quote.id.slice(0, 13)}`, amount: quote.premium.total },
-      purchaser: { name: 'Sandbox Check' },
-    });
-  }
+  const state = sellsIn[0]!;
+  const plan = plans.find((p) => p.state === state && p.tier === 'essential')!;
+  await integrationTest(c, id, account, sandbox.accountId, state, plan.code);
   await c.call(PEOPLE.accounts, 'POST', `/v1/accounts/${id}/go-live`, {
-    note: 'Checklist complete and the sandbox test passed.',
+    note: 'Checklist complete and the sandbox integration tests passed.',
   });
 }
 

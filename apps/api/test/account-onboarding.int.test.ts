@@ -516,9 +516,84 @@ describe('onboarding checklist, sandbox and go-live (E07-F01-S01, E07-F03-S02)',
         )
       ).rows[0]!.n,
     ).toBe(0);
+    // A quote and a bind are not enough: the account’s system has yet to change, cancel and retrieve (E14-F03-S06).
+    const report = async (id = acct, token = manager) => {
+      const res = await send(t, 'GET', `/v1/accounts/${id}/sandbox/tests`, token);
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json() as {
+        passed: boolean;
+        tests: { test: string; passed: boolean; correlationId: string | null }[];
+      };
+    };
+    const passed = async () => (await report()).tests.filter((x) => x.passed).map((x) => x.test);
+    expect((await report()).tests.map((x) => x.test)).toEqual([
+      'quote',
+      'bind',
+      'change',
+      'cancel',
+      'document',
+    ]);
+    expect(await passed()).toEqual(['quote', 'bind']);
+    o = await onboarding(acct);
+    expect(o.items.find((i) => i.item === 'tested')).toMatchObject({
+      complete: false,
+      detail: expect.stringContaining(
+        'change a policy, cancel a policy, retrieve a policy document',
+      ),
+    });
+    expect((await gl()).statusCode).toBe(412);
+
+    const policyId = bound.json().id as string;
+    const documents = (await send(t, 'GET', `/v1/policies/${policyId}/documents`, twinToken)).json()
+      .items as { id: string; status: string }[];
+    const documentId = documents.find((d) => d.status === 'issued')!.id;
+    // Staff doing it for them is not the account’s system doing it.
+    expect(
+      (await send(t, 'GET', `/v1/documents/${documentId}/file`, manager)).statusCode,
+    ).toBeLessThan(500);
+    expect(await passed()).toEqual(['quote', 'bind']);
+    expect((await send(t, 'GET', `/v1/documents/${documentId}/file`, twinToken)).statusCode).toBe(
+      200,
+    );
+    for (const request of [
+      {
+        type: 'change_destinations',
+        reason: 'Integration test change',
+        destinations: [{ country: 'IT', region: 'Southern Europe' }],
+      },
+      { type: 'cancel', reason: 'Integration test cancellation', noLoss: true },
+    ]) {
+      const preview = await send(
+        t,
+        'POST',
+        `/v1/policies/${policyId}/servicing/preview`,
+        twinToken,
+        request,
+      );
+      expect(preview.statusCode, preview.body).toBe(200);
+      const applied = await send(
+        t,
+        'POST',
+        `/v1/policies/${policyId}/servicing`,
+        twinToken,
+        { request, confirmAmount: preview.json().confirmAmount },
+        { 'idempotency-key': `sbx-${request.type}-${stamp()}` },
+      );
+      expect(applied.statusCode, applied.body).toBe(200);
+    }
+    const done = await report();
+    expect(done).toMatchObject({ passed: true });
+    expect(done.tests.every((x) => x.correlationId)).toBe(true);
+    // The account’s developer reads the same report with the sandbox credentials, and nobody else’s.
+    expect((await report(sb.json().accountId, twinToken)).passed).toBe(true);
+    expect(
+      (await send(t, 'GET', `/v1/accounts/${acct}/sandbox/tests`, st.tokens.partnerB)).statusCode,
+    ).toBe(404);
     o = await onboarding(acct);
     expect(o).toMatchObject({ complete: true });
-    expect(o.items.find((i) => i.item === 'tested')!.detail).toContain('bound 1 policy');
+    expect(o.items.find((i) => i.item === 'tested')!.detail).toBe(
+      'All 5 sandbox tests have passed.',
+    );
 
     // Go live: only someone with the permission; the account becomes active and enforcement turns on.
     expect((await gl(st.tokens.partner)).statusCode).toBe(403);

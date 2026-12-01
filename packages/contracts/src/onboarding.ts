@@ -133,6 +133,70 @@ export const LicenceSchema = z.object({
 export type Licence = z.infer<typeof LicenceSchema>;
 export const LICENCE_ALERT_DAYS = [60, 30] as const;
 
+// ---------------- Sandbox integration tests (E14-F03-S06) ----------------
+
+export const INTEGRATION_TESTS = [
+  'quote',
+  'bind',
+  'change',
+  'cancel',
+  'document',
+  'booking_file',
+  'eligibility_feed',
+  'webhook',
+] as const;
+export type IntegrationTest = (typeof INTEGRATION_TESTS)[number];
+
+/** What each test asks of the account’s own system, called with its sandbox credentials. */
+export const INTEGRATION_TEST_STEPS: Record<IntegrationTest, { label: string; how: string }> = {
+  quote: { label: 'Price a trip', how: 'POST /v1/quotes' },
+  bind: { label: 'Sell a policy', how: 'POST /v1/quotes/{quoteId}/bind' },
+  change: {
+    label: 'Change a policy',
+    how: 'POST /v1/policies/{policyId}/servicing/preview, then POST /v1/policies/{policyId}/servicing',
+  },
+  cancel: {
+    label: 'Cancel a policy',
+    how: 'POST /v1/policies/{policyId}/servicing with a cancellation',
+  },
+  document: {
+    label: 'Retrieve a policy document',
+    how: 'GET /v1/policies/{policyId}/documents, then GET /v1/documents/{documentId}/file',
+  },
+  booking_file: {
+    label: 'Send a booking file with a booking that is accepted',
+    how: 'POST /v1/booking-files',
+  },
+  eligibility_feed: {
+    label: 'Deliver an eligibility feed',
+    how: 'POST /v1/card-programmes/{programmeId}/feeds',
+  },
+  webhook: {
+    label: 'Receive an event on a webhook subscription',
+    how: 'Subscribe the sandbox account to events and answer a delivery with a 2xx status',
+  },
+};
+
+export const IntegrationTestReportSchema = z.object({
+  accountId: z.uuid(),
+  sandboxAccountId: z.uuid().nullable(),
+  integrationMethod: z.enum(INTEGRATION_METHODS).nullable(),
+  tests: z.array(
+    z.object({
+      test: z.enum(INTEGRATION_TESTS),
+      label: z.string(),
+      how: z.string(),
+      passed: z.boolean(),
+      /** The first time the account’s own system did it, and the call’s correlation ID. */
+      passedAt: z.iso.datetime({ offset: true }).nullable(),
+      correlationId: z.string().nullable(),
+    }),
+  ),
+  /** True when there is a sandbox, an integration method and every required test has passed. */
+  passed: z.boolean(),
+});
+export type IntegrationTestReport = z.infer<typeof IntegrationTestReportSchema>;
+
 // ---------------- Onboarding checklist (E07-F01-S01) ----------------
 
 export const ONBOARDING_ITEMS = [
@@ -158,7 +222,7 @@ export const ONBOARDING_LABELS: Record<OnboardingItem, string> = {
   rate_basis: 'Billing basis agreed',
   settlement: 'Settlement terms',
   collected_variables: 'Rating variables the account collects',
-  tested: 'Tested in the sandbox: a quote and a bind',
+  tested: 'Integration tests passed in the sandbox',
 };
 
 export const OnboardingSchema = z.object({

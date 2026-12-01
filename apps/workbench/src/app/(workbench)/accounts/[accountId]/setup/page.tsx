@@ -6,6 +6,7 @@ import {
   type Account,
   type AccountDocument,
   type AccountProfile,
+  type IntegrationTestReport,
   type Licence,
   type Onboarding,
   type SandboxStatusSchema,
@@ -51,7 +52,7 @@ export default async function SetupPage({
   const acc = await load(() => api<Account>(`/v1/accounts/${accountId}`));
   if (acc.error instanceof ApiProblem && acc.error.problem.code === 'not_found') notFound();
   if (acc.error) return <ErrorPanel error={acc.error} />;
-  const [onb, profile, segs, collected, lics, docs, sandbox, segList] = await Promise.all([
+  const [onb, profile, segs, collected, lics, docs, sandbox, segList, tests] = await Promise.all([
     load(() => api<Onboarding>(`/v1/accounts/${accountId}/onboarding`)),
     load(() => api<AccountProfile>(`/v1/accounts/${accountId}/profile`)),
     load(() => api<{ items: SegmentChange[] }>(`/v1/accounts/${accountId}/segment-changes`)),
@@ -68,6 +69,7 @@ export default async function SetupPage({
         '/v1/reference-data/business_segments/entries',
       ),
     ),
+    load(() => api<IntegrationTestReport>(`/v1/accounts/${accountId}/sandbox/tests`)),
   ]);
   if (onb.error) return <ErrorPanel error={onb.error} />;
   if (profile.error) return <ErrorPanel error={profile.error} />;
@@ -362,6 +364,7 @@ export default async function SetupPage({
                     Creating the sandbox needs the onboarding:sandbox permission.
                   </p>
                 )}
+                {tests.data ? <SandboxTests report={tests.data} /> : null}
                 {sb?.accountId ? <SandboxGuide accountId={sb.accountId} /> : null}
               </div>
             </Card>
@@ -369,6 +372,59 @@ export default async function SetupPage({
         </div>
       </div>
     </>
+  );
+}
+
+/** The tests the account must pass before go-live, judged from what its own system has done in the sandbox. */
+function SandboxTests({ report }: { report: IntegrationTestReport }) {
+  const done = report.tests.filter((t) => t.passed).length;
+  return (
+    <section aria-labelledby="sandbox-tests" className="border-t border-border pt-4">
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <h3 id="sandbox-tests" className="text-base font-semibold text-fg">
+          Integration tests
+        </h3>
+        {report.tests.length ? (
+          <Badge tone={report.passed ? 'success' : 'warning'}>
+            {done} of {report.tests.length} passed
+          </Badge>
+        ) : null}
+      </div>
+      <p className="mb-3 text-sm text-muted">
+        {report.tests.length
+          ? 'A test passes when the account’s own system does it with the sandbox credentials. Doing it here in the workbench does not count.'
+          : 'Choose how the account integrates in its profile; the tests follow from that.'}
+      </p>
+      {report.tests.length ? (
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {report.tests.map((t) => (
+            <li key={t.test} className="flex items-start gap-3 px-3 py-2.5 text-sm">
+              {t.passed ? (
+                <CheckCircle2 aria-label="Passed" className="mt-0.5 size-5 shrink-0 text-success" />
+              ) : (
+                <CircleDashed
+                  aria-label="Not passed"
+                  className="mt-0.5 size-5 shrink-0 text-muted"
+                />
+              )}
+              <div className="min-w-0">
+                <p className="font-medium text-fg">{t.label}</p>
+                {t.passedAt ? (
+                  <p className="text-xs text-muted">
+                    First passed <LocalTime iso={t.passedAt} />
+                    {t.correlationId ? (
+                      <span className="break-all"> · reference {t.correlationId}</span>
+                    ) : null}
+                  </p>
+                ) : (
+                  <p className="break-words font-mono text-xs text-muted">{t.how}</p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
