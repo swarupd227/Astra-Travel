@@ -13,22 +13,22 @@ before the next one starts. Screenshots are in [screenshots](screenshots/).
 
 ## 1. Shell (navigation, top bar) and Home: done
 
-| Before | After |
-| --- | --- |
+| Before                                         | After                                        |
+| ---------------------------------------------- | -------------------------------------------- |
 | ![Home before](screenshots/01-home-before.jpg) | ![Home after](screenshots/01-home-after.jpg) |
 
 ### Found and fixed
 
-| Severity | What a user experienced | Fix |
-| --- | --- | --- |
-| Blocker | Home said nothing needed attention while four items in the work queue were overdue. | Home shows the work queue: counts, and the most urgent items with time left. |
-| Blocker | About 40 links in a flat sidebar; most were below the fold. | Three fixed links and nine groups by job. A person's own groups start open. |
-| Blocker | The product did not look or behave like an agentic platform; the Copilot was a page deep in the menu. | Ask box on Home; "Ask Copilot" (Ctrl J) opens it beside any page and keeps the conversation; agent roster, proposals waiting and latest runs on Home. |
-| Major | Home repeated the whole menu as a "Your tools" list, over 3,700 px tall. | Removed. Role-based action buttons, plus search. |
-| Major | The top bar held only a tagline. | Search for pages and policies (Ctrl K), which can also ask the Copilot. |
-| Major | Developer wording: "dead-letter queue", "model key removed", "user" labels. | Plain sentences. |
-| Major | The logo mark vanished on phones. | Fixed. |
-| Minor | The greeting used US Eastern time for everyone. | Uses the viewer's clock. |
+| Severity | What a user experienced                                                                               | Fix                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blocker  | Home said nothing needed attention while four items in the work queue were overdue.                   | Home shows the work queue: counts, and the most urgent items with time left.                                                                          |
+| Blocker  | About 40 links in a flat sidebar; most were below the fold.                                           | Three fixed links and nine groups by job. A person's own groups start open.                                                                           |
+| Blocker  | The product did not look or behave like an agentic platform; the Copilot was a page deep in the menu. | Ask box on Home; "Ask Copilot" (Ctrl J) opens it beside any page and keeps the conversation; agent roster, proposals waiting and latest runs on Home. |
+| Major    | Home repeated the whole menu as a "Your tools" list, over 3,700 px tall.                              | Removed. Role-based action buttons, plus search.                                                                                                      |
+| Major    | The top bar held only a tagline.                                                                      | Search for pages and policies (Ctrl K), which can also ask the Copilot.                                                                               |
+| Major    | Developer wording: "dead-letter queue", "model key removed", "user" labels.                           | Plain sentences.                                                                                                                                      |
+| Major    | The logo mark vanished on phones.                                                                     | Fixed.                                                                                                                                                |
+| Minor    | The greeting used US Eastern time for everyone.                                                       | Uses the viewer's clock.                                                                                                                              |
 
 Phone: [before](screenshots/01-home-phone-before.jpg), [after](screenshots/01-home-phone-after.jpg).
 Also: [Copilot beside a page](screenshots/01-copilot-panel.jpg), [search](screenshots/01-search.jpg).
@@ -58,20 +58,20 @@ Also: [Copilot beside a page](screenshots/01-copilot-panel.jpg), [search](screen
 
 ## 2. Work queue: done
 
-| Before | After |
-| --- | --- |
+| Before                                               | After                                              |
+| ---------------------------------------------------- | -------------------------------------------------- |
 | ![Work queue before](screenshots/02-work-before.jpg) | ![Work queue after](screenshots/02-work-after.jpg) |
 
 ### Found and fixed
 
-| Severity | What a user experienced | Fix |
-| --- | --- | --- |
-| Blocker | On a phone, the owner and every action were off the screen, and the page scrolled sideways. | Rows stack, with the actions under each item. The cause (hidden text in wide tables) is fixed for every table in the app. |
-| Major | Every row repeated a button, a drop-down and a second button. | One "Take it" button and an "Assign" menu showing how much each person holds. |
-| Major | A server setting name, `SMTP_URL`, appeared in four rows. | Setting names are removed from what users read. Event names are written as words. |
-| Major | Four count boxes and a three-field filter form came before the work, and the form needed "Apply". | Views with counts (All, Overdue, Due soon, Unassigned, Mine) and one kind menu, applied at once. |
-| Major | Timer settings took half the page, with wording about "the specification". | Behind a "Timers" button, in plain words. |
-| Minor | Rows did not say which account the work belonged to, or what kind it was at a glance. | Account name, an icon per kind, and the agent mark on agent work. |
+| Severity | What a user experienced                                                                           | Fix                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Blocker  | On a phone, the owner and every action were off the screen, and the page scrolled sideways.       | Rows stack, with the actions under each item. The cause (hidden text in wide tables) is fixed for every table in the app. |
+| Major    | Every row repeated a button, a drop-down and a second button.                                     | One "Take it" button and an "Assign" menu showing how much each person holds.                                             |
+| Major    | A server setting name, `SMTP_URL`, appeared in four rows.                                         | Setting names are removed from what users read. Event names are written as words.                                         |
+| Major    | Four count boxes and a three-field filter form came before the work, and the form needed "Apply". | Views with counts (All, Overdue, Due soon, Unassigned, Mine) and one kind menu, applied at once.                          |
+| Major    | Timer settings took half the page, with wording about "the specification".                        | Behind a "Timers" button, in plain words.                                                                                 |
+| Minor    | Rows did not say which account the work belonged to, or what kind it was at a glance.             | Account name, an icon per kind, and the agent mark on agent work.                                                         |
 
 Items from an undelivered event also offer "Ask Copilot", which asks it why the delivery failed. It is
 offered only there, because those are records the Copilot can read.
@@ -101,21 +101,21 @@ Also: [assigning work](screenshots/02-work-assign.jpg).
 
 ## 3. Policies and the policy record: done
 
-| Before | After |
-| --- | --- |
+| Before                                                 | After                                                |
+| ------------------------------------------------------ | ---------------------------------------------------- |
 | ![Policies before](screenshots/03-policies-before.jpg) | ![Policies after](screenshots/03-policies-after.jpg) |
-| ![Record before](screenshots/04-record-before.jpg) | ![Record after](screenshots/04-record-after.jpg) |
+| ![Record before](screenshots/04-record-before.jpg)     | ![Record after](screenshots/04-record-after.jpg)     |
 
 ### Found and fixed
 
-| Severity | What a user experienced | Fix |
-| --- | --- | --- |
-| Blocker | Confirming a correction could fail with "The Idempotency-Key was already used with a different request", once a similar change had been confirmed anywhere. This predates the redesign. | Each preview now has its own key. |
-| Major | Two search pages ("Find a policy" and "Policies") with different boxes and different results. | One Policies page: one box (number, traveller, account, country or date), status views, newest first until you search. The old address leads there. |
-| Major | The change form sat in the middle of the record, above documents and benefits, always open. | A "Change or cancel" button opens it over the record; the price and Confirm scroll into view. |
-| Major | The record led with internal versions; premium, cover and trip had to be hunted for. | Premium, cover, trip and review period across the top; benefits, documents, billing and history below; versions last. |
-| Major | On a phone, benefits and documents ran off the screen. | Lists that stack, with no sideways scrolling. |
-| Minor | Raw values: `126.00`, `2026-11-28 00:01`, `FR`, "TCAN manual", "CFAR", search time in milliseconds. | Money, dates and countries written out; plain labels. |
+| Severity | What a user experienced                                                                                                                                                                 | Fix                                                                                                                                                 |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blocker  | Confirming a correction could fail with "The Idempotency-Key was already used with a different request", once a similar change had been confirmed anywhere. This predates the redesign. | Each preview now has its own key.                                                                                                                   |
+| Major    | Two search pages ("Find a policy" and "Policies") with different boxes and different results.                                                                                           | One Policies page: one box (number, traveller, account, country or date), status views, newest first until you search. The old address leads there. |
+| Major    | The change form sat in the middle of the record, above documents and benefits, always open.                                                                                             | A "Change or cancel" button opens it over the record; the price and Confirm scroll into view.                                                       |
+| Major    | The record led with internal versions; premium, cover and trip had to be hunted for.                                                                                                    | Premium, cover, trip and review period across the top; benefits, documents, billing and history below; versions last.                               |
+| Major    | On a phone, benefits and documents ran off the screen.                                                                                                                                  | Lists that stack, with no sideways scrolling.                                                                                                       |
+| Minor    | Raw values: `126.00`, `2026-11-28 00:01`, `FR`, "TCAN manual", "CFAR", search time in milliseconds.                                                                                     | Money, dates and countries written out; plain labels.                                                                                               |
 
 Phone record: [before](screenshots/04-record-phone-before.jpg), [after](screenshots/04-record-phone-after.jpg).
 Also: [previewing a cancellation](screenshots/04-record-service.jpg).
@@ -141,21 +141,21 @@ After restarting the API, `documents.spec.ts` passes on desktop.
 
 ## 4. Every page: shared fixes
 
-| Severity | What a user experienced | Fix |
-| --- | --- | --- |
-| Blocker | On phones, wide tables ran off the screen. | Tables stack into labelled records on phones; grids with more than seven columns still scroll. |
-| Major | Forms showed raw checks such as "Too small: expected string to have >=1 characters" and "Invalid ISO date". | Plain words, and field names as they appear on the form. |
-| Major | Long, technical descriptions under page titles ("dead-lettered", "specification", "prototype rater"). | One plain sentence per page; engineering words replaced across screens. |
-| Minor | A blank screen while pages loaded; a bare "404" for a missing record. | A loading outline, and a "We couldn’t find that" page with ways on. |
+| Severity | What a user experienced                                                                                     | Fix                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Blocker  | On phones, wide tables ran off the screen.                                                                  | Tables stack into labelled records on phones; grids with more than seven columns still scroll. |
+| Major    | Forms showed raw checks such as "Too small: expected string to have >=1 characters" and "Invalid ISO date". | Plain words, and field names as they appear on the form.                                       |
+| Major    | Long, technical descriptions under page titles ("dead-lettered", "specification", "prototype rater").       | One plain sentence per page; engineering words replaced across screens.                        |
+| Minor    | A blank screen while pages loaded; a bare "404" for a missing record.                                       | A loading outline, and a "We couldn’t find that" page with ways on.                            |
 
 ## 5. Quotes and the traveller’s purchase pages
 
-| Before it | Now |
-| --- | --- |
-| Extra travellers typed as comma-separated lines. | Add and remove travellers; the state fills from the plan; countries by name; rare fields under "More options". |
-| The quote led with a form to issue the policy and raw rating codes. | Price and decision first; "Issue policy" opens when wanted; worksheets behind a disclosure. |
-| Travellers typed two-letter country codes on an unstyled form. | A three-step journey in the partner’s colours, a country list, clear price and payment steps. |
-| The widget preview logged a rendering error. | The widget script loads after the page. |
+| Before it                                                           | Now                                                                                                            |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Extra travellers typed as comma-separated lines.                    | Add and remove travellers; the state fills from the plan; countries by name; rare fields under "More options". |
+| The quote led with a form to issue the policy and raw rating codes. | Price and decision first; "Issue policy" opens when wanted; worksheets behind a disclosure.                    |
+| Travellers typed two-letter country codes on an unstyled form.      | A three-step journey in the partner’s colours, a country list, clear price and payment steps.                  |
+| The widget preview logged a rendering error.                        | The widget script loads after the page.                                                                        |
 
 Screens: [quote](screenshots/05-quote-after.jpg), [traveller price](screenshots/05-journey-price-after.jpg),
 [traveller on a phone](screenshots/05-journey-phone-after.jpg).
@@ -214,24 +214,24 @@ Done when:
 
 State, 2026-11-28: **done for Android; iOS covered by Safari's engine only.**
 
-| | Android | iPhone stand-in |
-| --- | --- | --- |
-| What ran | Android 14 emulator, Chrome 113, real touch events | Playwright WebKit 27.2 with iPhone 14 settings (not iOS, not a simulator) |
-| Journeys | Sign in and out, navigation, search, Copilot, new quote, on-screen keyboard, policy record, PDF, change window, traveller purchase | The same, without the on-screen keyboard |
-| Every listed screen | 43 of 43 fit the screen with no console errors | 42 of 43; the Home miss was a timing clash in the test, and Home passed on its own |
+|                     | Android                                                                                                                            | iPhone stand-in                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| What ran            | Android 14 emulator, Chrome 113, real touch events                                                                                 | Playwright WebKit 27.2 with iPhone 14 settings (not iOS, not a simulator)          |
+| Journeys            | Sign in and out, navigation, search, Copilot, new quote, on-screen keyboard, policy record, PDF, change window, traveller purchase | The same, without the on-screen keyboard                                           |
+| Every listed screen | 43 of 43 fit the screen with no console errors                                                                                     | 42 of 43; the Home miss was a timing clash in the test, and Home passed on its own |
 
 Screens: [Android](screenshots/06-android.jpg) (taken before the three Android fixes),
 [iPhone stand-in](screenshots/06-iphone-webkit.jpg).
 
 ### Found on phones and fixed
 
-| Severity | What a user experienced | Fix |
-| --- | --- | --- |
-| Major | iPhone: tapping a field zoomed the page and left it zoomed (17 screens). | Fields use 16px text on phones and touch screens. |
-| Major | Android: pages with a country list rebuilt themselves and logged an error, because the phone names some countries differently from the server. | Country names are a fixed list. |
-| Major | Android: opening the Copilot raised the keyboard over its suggested questions. | The box waits for a tap on touch devices. |
-| Minor | Android: page text showed through the top bar while scrolling. | The bar is solid on phones. |
-| Minor | A slow phone showed tables in their desktop layout for a moment. | Tables stack from the first paint. |
+| Severity | What a user experienced                                                                                                                        | Fix                                               |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Major    | iPhone: tapping a field zoomed the page and left it zoomed (17 screens).                                                                       | Fields use 16px text on phones and touch screens. |
+| Major    | Android: pages with a country list rebuilt themselves and logged an error, because the phone names some countries differently from the server. | Country names are a fixed list.                   |
+| Major    | Android: opening the Copilot raised the keyboard over its suggested questions.                                                                 | The box waits for a tap on touch devices.         |
+| Minor    | Android: page text showed through the top bar while scrolling.                                                                                 | The bar is solid on phones.                       |
+| Minor    | A slow phone showed tables in their desktop layout for a moment.                                                                               | Tables stack from the first paint.                |
 
 ### Not covered
 
@@ -284,14 +284,14 @@ redesign). The Inter files are now in `apps/workbench/src/app/fonts`, loaded wit
 
 The page for one plan version (`/plans/versions/…`).
 
-| Severity | What a user experienced | Fix |
-| --- | --- | --- |
-| Major | Choosing a benefit showed its amounts far away in a separate "Values" list, named only by variable (`tc_max`). | Amounts sit under their benefit or upgrade, named as the catalogue names them ("Maximum", "Per day", a sub-limit), with the variable and filed range beside. An amount shared by two benefits is entered once. |
-| Major | "3 things to finish" appeared without saying which; the messages were scattered down a long page. | A list at the top of what is left, each line opening the right part and field. |
-| Major | One very long page of six cards; approval scrolled away. | Approval or publication stays at the top; the draft is in four parts (benefits and amounts, covered reasons, conditions, cover dates), each showing what it holds and what is left. |
-| Major | Nothing showed whether changes were saved; closing the tab lost them without a word. | "Unsaved changes", undo, a warning on leaving the browser page, and amounts outside the filed range flagged while typing. |
-| Minor | Approved and published versions were forms full of greyed-out controls. | They read as text, showing only what the plan includes. |
-| Minor | Underwriters shown as codes; truncated drop-downs and placeholders. | Full names; labelled fields that fit. |
+| Severity | What a user experienced                                                                                        | Fix                                                                                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Major    | Choosing a benefit showed its amounts far away in a separate "Values" list, named only by variable (`tc_max`). | Amounts sit under their benefit or upgrade, named as the catalogue names them ("Maximum", "Per day", a sub-limit), with the variable and filed range beside. An amount shared by two benefits is entered once. |
+| Major    | "3 things to finish" appeared without saying which; the messages were scattered down a long page.              | A list at the top of what is left, each line opening the right part and field.                                                                                                                                 |
+| Major    | One very long page of six cards; approval scrolled away.                                                       | Approval or publication stays at the top; the draft is in four parts (benefits and amounts, covered reasons, conditions, cover dates), each showing what it holds and what is left.                            |
+| Major    | Nothing showed whether changes were saved; closing the tab lost them without a word.                           | "Unsaved changes", undo, a warning on leaving the browser page, and amounts outside the filed range flagged while typing.                                                                                      |
+| Minor    | Approved and published versions were forms full of greyed-out controls.                                        | They read as text, showing only what the plan includes.                                                                                                                                                        |
+| Minor    | Underwriters shown as codes; truncated drop-downs and placeholders.                                            | Full names; labelled fields that fit.                                                                                                                                                                          |
 
 The checks are the platform's own rules, run when the draft is saved. No AI agent works on plans yet,
 so the page shows none.
@@ -309,24 +309,28 @@ so the page shows none.
 
 ## 9. Rating calculator and rate manuals, 2026-11-30
 
-| Severity | What a user experienced | Fix |
-| --- | --- | --- |
-| Major | The calculator asked about 30 questions whatever the manual used, and wanted codes typed in a special format ("DEATH:self\|family_member"). | Choosing a manual asks only what its tables read, offers the manual's own values, and lets covered reasons, removed exclusions and uncollected items be ticked. "Published manual in effect" still asks everything. |
-| Major | The result was a long table; what raised or lowered the price had to be worked out. | The price, the formula's four figures, then each factor with its effect, then the full worksheet. A changed input marks the price as out of date. |
-| Minor | Ratings cleared fields; on narrow screens the new price sat out of view. | Fields keep what was typed; the price is brought into view. |
-| Major | The manual list did not say what was waiting for whom. | Views by status, progress for each manual, and the next step ("You can approve it"). |
-| Major | A manual's page showed its formula as one line of symbols and its tables as hundreds of chips. | The formula as ordered steps linked to tables; tables as readable grids with a finder; failed parity cases first; the parity agent shown with its true state. |
+| Severity | What a user experienced                                                                                                                     | Fix                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Major    | The calculator asked about 30 questions whatever the manual used, and wanted codes typed in a special format ("DEATH:self\|family_member"). | Choosing a manual asks only what its tables read, offers the manual's own values, and lets covered reasons, removed exclusions and uncollected items be ticked. "Published manual in effect" still asks everything. |
+| Major    | The result was a long table; what raised or lowered the price had to be worked out.                                                         | The price, the formula's four figures, then each factor with its effect, then the full worksheet. A changed input marks the price as out of date.                                                                   |
+| Minor    | Ratings cleared fields; on narrow screens the new price sat out of view.                                                                    | Fields keep what was typed; the price is brought into view.                                                                                                                                                         |
+| Major    | The manual list did not say what was waiting for whom.                                                                                      | Views by status, progress for each manual, and the next step ("You can approve it").                                                                                                                                |
+| Major    | A manual's page showed its formula as one line of symbols and its tables as hundreds of chips.                                              | The formula as ordered steps linked to tables; tables as readable grids with a finder; failed parity cases first; the parity agent shown with its true state.                                                       |
 
 ## 10. Forms and variable maps, 2026-11-30
 
-| Severity | What a user experienced | Fix |
-| --- | --- | --- |
-| Major | The forms list did not show which editions still needed work, and had no way to find one. | A "Needs work" view and views by kind, a finder, and each edition's next step. |
-| Major | A form edition opened on file details and a hash; the variable map was far down. | Where it stands (document, filing, variable map) comes first and links to each part; then the agent and the map; filings and file details follow. |
-| Major | Mapping a long form meant hunting for highlights and scrolling two lists. | A count and bar of bracketed passages mapped; "To map" and "Mapped" lists; any item can be shown in the text; "Next suggestion" walks the form; a finder for long maps. |
-| Minor | Approval did not say what was still unmapped. | It says how many bracketed passages are not mapped. |
+| Severity | What a user experienced                                                                   | Fix                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Major    | The forms list did not show which editions still needed work, and had no way to find one. | A "Needs work" view and views by kind, a finder, and each edition's next step.                                                                                          |
+| Major    | A form edition opened on file details and a hash; the variable map was far down.          | Where it stands (document, filing, variable map) comes first and links to each part; then the agent and the map; filings and file details follow.                       |
+| Major    | Mapping a long form meant hunting for highlights and scrolling two lists.                 | A count and bar of bracketed passages mapped; "To map" and "Mapped" lists; any item can be shown in the text; "Next suggestion" walks the form; a finder for long maps. |
+| Minor    | Approval did not say what was still unmapped.                                             | It says how many bracketed passages are not mapped.                                                                                                                     |
 
 The benefit catalogue editor, reached from a schedule, was not redesigned.
+
+Checked in the Azure environment on 2026-12-01, which found one fault, since fixed: in a new draft, wording
+removed from it still counted as mapped (the platform also counts the approved version), so it was not
+offered again and the count stayed full.
 
 ## Left to do
 

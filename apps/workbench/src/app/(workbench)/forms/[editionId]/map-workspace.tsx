@@ -532,8 +532,14 @@ export function MapWorkspace({
   const textRef = useRef<HTMLDivElement>(null);
   const [approveState, approve] = useActionState(approveMap, idle);
   const variables = map?.variables ?? [];
-  const unmapped = brackets.filter((b) => !b.mapped);
-  const mapped = brackets.length - unmapped.length;
+  // The platform marks wording as mapped when any draft or approved version covers it. A new draft must show
+  // what it covers itself, or wording removed from it would look done.
+  const passages = brackets.map((b) => ({
+    ...b,
+    mapped: variables.some((v) => v.textStart === b.start && v.textEnd === b.end),
+  }));
+  const unmapped = passages.filter((b) => !b.mapped);
+  const mapped = passages.length - unmapped.length;
   const [tab, setTab] = useState<'suggested' | 'variables'>('suggested');
   const [focus, setFocus] = useState<number | null>(null);
   const [find, setFind] = useState('');
@@ -701,7 +707,7 @@ export function MapWorkspace({
             text={text}
             pageStarts={pageStarts}
             variables={variables}
-            candidates={brackets}
+            candidates={passages}
             focus={focus}
             containerRef={textRef}
             onPick={(s) => open(s.start, s.end, s.existing, s.candidate)}
