@@ -612,12 +612,15 @@ export const billingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =
             code: string;
             name: string;
             underwriter: 'VSC' | 'ABIC';
+            sandbox: boolean;
           }>(
-            `SELECT p.account_id, p.code, p.name, m.underwriter FROM card.programmes p JOIN card.master_policies m ON m.id = p.master_policy_id WHERE p.id = $1`,
+            `SELECT p.account_id, p.code, p.name, m.underwriter, a.sandbox FROM card.programmes p JOIN card.master_policies m ON m.id = p.master_policy_id JOIN platform.accounts a ON a.id = p.account_id WHERE p.id = $1`,
             [programmeId],
           )
         ).rows[0];
         if (!prog) throw notFound('The card programme');
+        // As for retail sales: what happens in a sandbox, a migration rehearsal included, is never billed.
+        if (prog.sandbox) throw conflict('A sandbox programme is not billed.');
         const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0))
           .toISOString()
           .slice(0, 10);

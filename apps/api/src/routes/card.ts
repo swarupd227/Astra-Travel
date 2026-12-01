@@ -58,6 +58,7 @@ import {
   verifyCover,
 } from '@astra/card';
 import type { AppDeps } from '../app';
+import { migrationOf } from '../card/migration';
 import { commonErrors, idempotencyHeaders, idempotencyKey } from './shared';
 
 /** Card-linked cover (E21): master policies, card programmes, eligibility feeds and cover checks. */
@@ -599,6 +600,14 @@ export const cardRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) => {
         );
         if (policy.rows[0]?.status !== 'active')
           throw preconditionFailed('The master policy is not active.');
+        // A programme moving from another system waits for its agreed scope and matching rehearsals (E21-F06-S01).
+        const moving = await migrationOf(tx, programme.id);
+        if (moving.migration && !moving.readiness.readyForGoLive) {
+          const r = moving.readiness;
+          throw preconditionFailed(
+            `This programme is being moved from ${moving.migration.sourceSystem}. It goes live when its scope is agreed (${r.scopeAgreed ? 'done' : 'not yet'}) and ${r.rehearsalsRequired} rehearsals have matched the current system (${r.passedRehearsals} so far).`,
+          );
+        }
         return changeStatus(
           tx,
           request,

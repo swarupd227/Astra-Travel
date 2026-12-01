@@ -40,6 +40,7 @@ interface ProgrammeRow {
   status: string;
   max_reject_percent: string;
   last_applied_sequence: number;
+  rehearses_code: string | null;
 }
 
 export interface ProcessOutcome {
@@ -92,7 +93,8 @@ export class FeedProcessor {
       feed: (await tx.query<FeedRow>(`SELECT * FROM card.feeds WHERE id = $1`, [feedId])).rows[0]!,
       programme: (
         await tx.query<ProgrammeRow>(
-          `SELECT p.id, p.code, p.status, p.max_reject_percent, p.last_applied_sequence
+          `SELECT p.id, p.code, p.status, p.max_reject_percent, p.last_applied_sequence,
+                  (SELECT t.code FROM card.programmes t WHERE t.id = p.rehearses_programme_id) AS rehearses_code
              FROM card.programmes p JOIN card.feeds f ON f.programme_id = p.id WHERE f.id = $1`,
           [feedId],
         )
@@ -131,7 +133,8 @@ export class FeedProcessor {
           ),
         );
       }
-      if (h && h.programmeCode !== programme.code) {
+      // A migration rehearsal programme is loaded with the same files as the programme it rehearses.
+      if (h && h.programmeCode !== programme.code && h.programmeCode !== programme.rehearses_code) {
         // Nothing in a file for another programme belongs to this one, so it does not hold a sequence.
         return this.finish(
           ctx,

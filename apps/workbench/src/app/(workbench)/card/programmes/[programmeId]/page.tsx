@@ -2,7 +2,7 @@ import { ButtonLink } from '@/components/ui/button';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft, FileText } from 'lucide-react';
-import type { CardProgramme, EligibilityFeed } from '@astra/contracts';
+import type { CardProgramme, EligibilityFeed, ProgrammeMigration } from '@astra/contracts';
 import { api, ApiProblem, getMe } from '@/lib/api';
 import {
   ELIGIBILITY_RULE_LABELS,
@@ -32,6 +32,7 @@ import {
   ProgrammeStatusDialog,
   UploadFeedForm,
 } from '../../card-forms';
+import { MigrationPanel } from './migration-panel';
 
 export const metadata = { title: 'Card programme' };
 
@@ -57,13 +58,15 @@ export default async function ProgrammePage({
   const { created, live } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(programmeId)) notFound();
 
-  const [programme, feeds] = await Promise.all([
+  const [programme, feeds, migration] = await Promise.all([
     load(() => api<CardProgramme>(`/v1/card-programmes/${programmeId}`)),
     load(() =>
       api<{ items: EligibilityFeed[] }>(`/v1/card-programmes/${programmeId}/feeds`, {
         query: { limit: 25 },
       }),
     ),
+    // A rehearsal programme answers with a conflict: it has no migration of its own to show.
+    load(() => api<ProgrammeMigration>(`/v1/card-programmes/${programmeId}/migration`)),
   ]);
   if (programme.error instanceof ApiProblem && programme.error.problem.code === 'not_found')
     notFound();
@@ -178,6 +181,8 @@ export default async function ProgrammePage({
         </Card>
 
         <div className="space-y-6 lg:col-span-2">
+          {migration.data ? <MigrationPanel view={migration.data} /> : null}
+
           <Card>
             <CardHeader
               title="Eligibility feeds"

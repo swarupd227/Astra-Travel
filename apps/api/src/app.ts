@@ -57,6 +57,7 @@ import { reportRoutes } from './routes/reports';
 import { dataRoutes } from './routes/data';
 import { serviceCloudRoutes } from './routes/service-cloud';
 import { cardMappingRoutes } from './routes/card-mapping';
+import { cardMigrationRoutes } from './routes/card-migration';
 import { launchRoutes } from './routes/launch';
 import { modelConnectionRoutes } from './routes/model-connection';
 import { INTERNAL_HEADER, INTERNAL_KEY } from './http/internal';
@@ -290,6 +291,7 @@ export async function buildApp(deps: AppDeps) {
   await app.register(dataRoutes, deps);
   await app.register(serviceCloudRoutes, deps);
   await app.register(cardMappingRoutes, deps);
+  await app.register(cardMigrationRoutes, deps);
   await app.register(launchRoutes, deps);
   await app.register(modelConnectionRoutes, deps);
 

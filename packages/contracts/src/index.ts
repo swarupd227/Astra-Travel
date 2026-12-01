@@ -26,3 +26,4 @@ export * from './service-cloud';
 export * from './feed-mapping';
 export * from './launch';
 export * from './model-connection';
+export * from './card-migration';
