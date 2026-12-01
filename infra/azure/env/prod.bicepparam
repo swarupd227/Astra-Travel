@@ -7,6 +7,7 @@ param addressPrefix = '10.45.0.0/20'
 param deployApps = bool(readEnvironmentVariable('ASTRA_DEPLOY_APPS', 'true'))
 param imageTag = readEnvironmentVariable('ASTRA_IMAGE_TAG', 'latest')
 
+param dataPlatformUrl = readEnvironmentVariable('ASTRA_DATA_PLATFORM_URL', '')
 param oidcIssuer = readEnvironmentVariable('ASTRA_OIDC_ISSUER')
 param oidcAudience = readEnvironmentVariable('ASTRA_OIDC_AUDIENCE')
 param oidcGroupRoleMap = readEnvironmentVariable('ASTRA_OIDC_GROUP_ROLE_MAP')

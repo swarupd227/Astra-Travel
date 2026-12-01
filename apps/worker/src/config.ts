@@ -18,6 +18,14 @@ const EnvSchema = z.object({
   AUDIT_SEAL_INTERVAL_MS: z.coerce.number().int().min(1_000).default(60_000),
   /** How often changes are loaded to the data platform; they must land within 15 minutes (E12-F01-S02). */
   DATA_LOAD_INTERVAL_MS: z.coerce.number().int().min(1_000).max(600_000).default(300_000),
+  /**
+   * Where loads are delivered for the data platform to read: file:///a/directory, or
+   * https://account.blob.core.windows.net/container written with the host's managed identity. Unset: loads stay in the
+   * file store.
+   */
+  DATA_PLATFORM_URL: z.url().optional(),
+  /** The client ID of that managed identity, when the host has more than one. */
+  AZURE_CLIENT_ID: z.string().optional(),
   AUDIT_SEAL_MIN_AGE_SECONDS: z.coerce.number().int().min(70).default(120),
   /** Base64 PKCS#8 PEM of the Ed25519 key that signs agent run tokens. Agents do not run without it. */
   AGENT_TOKEN_PRIVATE_KEY: z.string().optional(),

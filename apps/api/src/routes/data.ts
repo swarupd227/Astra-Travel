@@ -11,20 +11,63 @@ import {
   type DataLoad,
 } from '@astra/contracts';
 import {
+  DATA_DELIVERY_TARGET_SECONDS,
   DATA_LOAD_TARGET_SECONDS,
+  dataDestination,
   notFound,
   pendingLoad,
   runDataLoad,
   withTx,
   writeAudit,
+  type Tx,
 } from '@astra/platform';
 import type { AppDeps } from '../app';
 import { commonErrors } from './shared';
 
-/** The reporting data model, loads to the data platform and the claims feed (E12-F01, E14-F03-S04). Design: docs/adr/0018. */
+/**
+ * The reporting data model, loads to the data platform and their delivery, and the claims feed (E12-F01, E14-F03-S04,
+ * E14-F03-S05). Design: docs/adr/0018 and 0026.
+ */
 
-const DESTINATION =
-  'Files in the platform’s store (data-platform/<load>/). No data platform connection has been supplied.';
+const NOT_CONFIGURED =
+  'Files in the platform’s store (data-platform/<load>/). No data platform destination is configured.';
+
+/** How delivery to the configured destination stands. */
+async function deliveryStatus(tx: Tx, label: string | null) {
+  const waiting = label
+    ? (
+        await tx.query<{ n: string; oldest: string | null; error: string | null }>(
+          `SELECT count(*) AS n, floor(extract(epoch FROM now() - min(l.started_at))) AS oldest,
+                  (array_agg(d.last_error ORDER BY l.number) FILTER (WHERE d.status = 'failed'))[1] AS error
+             FROM integration.data_loads l
+             LEFT JOIN integration.data_deliveries d ON d.load_id = l.id AND d.destination = $1
+            WHERE d.status IS DISTINCT FROM 'delivered'`,
+          [label],
+        )
+      ).rows[0]!
+    : null;
+  const last = label
+    ? (
+        await tx.query<{ number: string; delivered_at: Date }>(
+          `SELECT l.number, d.delivered_at FROM integration.data_deliveries d JOIN integration.data_loads l ON l.id = d.load_id
+            WHERE d.destination = $1 AND d.status = 'delivered' ORDER BY d.delivered_at DESC, l.number DESC LIMIT 1`,
+          [label],
+        )
+      ).rows[0]
+    : undefined;
+  const oldest =
+    waiting?.oldest === null || waiting === null ? null : Math.max(0, Number(waiting.oldest));
+  return {
+    configured: label !== null,
+    waiting: Number(waiting?.n ?? 0),
+    oldestSeconds: oldest,
+    lastDeliveredLoad: last ? Number(last.number) : null,
+    lastDeliveredAt: last ? last.delivered_at.toISOString() : null,
+    lastError: waiting?.error ?? null,
+    targetSeconds: DATA_DELIVERY_TARGET_SECONDS,
+    withinTarget: label !== null && (oldest === null || oldest <= DATA_DELIVERY_TARGET_SECONDS),
+  };
+}
 
 interface LoadRow {
   id: string;
@@ -53,6 +96,9 @@ const toLoad = (r: LoadRow): DataLoad => ({
 });
 
 export const dataRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) => {
+  const configured = deps.config.DATA_PLATFORM_URL;
+  const destination = configured ? dataDestination(configured).label : null;
+
   app.get(
     '/v1/data-catalogue',
     {
@@ -93,7 +139,8 @@ export const dataRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) => {
           items: rows.map(toLoad),
           pending: await pendingLoad(tx),
           targetSeconds: DATA_LOAD_TARGET_SECONDS,
-          destination: DESTINATION,
+          destination: destination ?? NOT_CONFIGURED,
+          delivery: await deliveryStatus(tx, destination),
         };
       }),
   );

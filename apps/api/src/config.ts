@@ -28,6 +28,8 @@ const EnvSchema = z.object({
   AGENT_TOKEN_PUBLIC_KEY: z.string().optional(),
   /** Where uploaded files (eligibility feeds) are kept. Azure uses Blob Storage instead. */
   FILE_STORE_DIR: z.string().default('../../var/files'),
+  /** Where the worker delivers loads for the data platform; the API only reports on it. */
+  DATA_PLATFORM_URL: z.url().optional(),
   /** Demonstration and sandbox only: allows illustrative manuals (estimated loadings), always labelled. */
   ALLOW_ILLUSTRATIVE_RATING: bool,
   /** How long a quote stays open for bind (days). Assurant confirms the period. */

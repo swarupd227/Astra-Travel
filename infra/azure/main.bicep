@@ -30,6 +30,11 @@ param apiPublicUrl string = ''
 param workbenchPublicUrl string = ''
 param mailFrom string = ''
 
+@description('The data platform’s storage container, https://account.blob.core.windows.net/container, that the apps identity may write to. Empty: nothing is delivered, unless createDataLake makes a container here.')
+param dataPlatformUrl string = ''
+@description('Create a Data Lake container in this environment to deliver to, where there is no enterprise data platform yet. Ignored when dataPlatformUrl is given.')
+param createDataLake bool = false
+
 @allowed(['Basic', 'Standard', 'Premium'])
 param registrySku string = 'Standard'
 param serviceCpu string = '1.0'
@@ -127,6 +132,19 @@ module storage 'modules/storage.bicep' = {
   }
 }
 
+module dataLake 'modules/data-lake.bicep' = if (createDataLake && empty(dataPlatformUrl)) {
+  name: 'data-lake'
+  params: {
+    location: location
+    name: name
+    writerPrincipalId: identity.properties.principalId
+    redundancy: storageRedundancy
+    endpointSubnetId: network.outputs.endpointSubnetId
+    dnsZoneId: network.outputs.blobZoneId
+    tags: tags
+  }
+}
+
 module registry 'modules/registry.bicep' = {
   name: 'registry'
   params: { location: location, name: name, pullPrincipalId: identity.properties.principalId, sku: registrySku, tags: tags }
@@ -210,6 +228,8 @@ module apps 'modules/apps.bicep' = if (deployApps) {
     apiPublicUrl: apiUrl
     workbenchPublicUrl: workbenchUrl
     mailFrom: mailFrom
+    dataPlatformUrl: !empty(dataPlatformUrl) ? dataPlatformUrl : createDataLake ? dataLake!.outputs.url : ''
+    identityClientId: identity.properties.clientId
     tags: tags
   }
 }

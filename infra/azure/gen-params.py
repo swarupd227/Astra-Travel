@@ -47,8 +47,12 @@ for env, (prefix, sku, tier, gb, ha, geo, days, storage, share, lo, hi, logs, wa
         "param serviceCpu = '0.5'",
         "param serviceMemory = '1Gi'",
         'param apiMinReplicas = 1',
+        # No enterprise data platform to deliver to here, so the environment has a data lake of its own.
+        "param dataPlatformUrl = readEnvironmentVariable('ASTRA_DATA_PLATFORM_URL', '')",
+        'param createDataLake = true',
         '',
     ] if lean else [
+        "param dataPlatformUrl = readEnvironmentVariable('ASTRA_DATA_PLATFORM_URL', '')",
         "param oidcIssuer = readEnvironmentVariable('ASTRA_OIDC_ISSUER')",
         "param oidcAudience = readEnvironmentVariable('ASTRA_OIDC_AUDIENCE')",
         "param oidcGroupRoleMap = readEnvironmentVariable('ASTRA_OIDC_GROUP_ROLE_MAP')",

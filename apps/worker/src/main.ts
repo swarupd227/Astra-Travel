@@ -26,6 +26,8 @@ const {
   sealAudit,
   SecretBox,
   runDataLoad,
+  dataDestination,
+  deliverDataLoads,
   systemContext,
   withTx,
   platformMetrics,
@@ -153,7 +155,7 @@ const dataLoad = new Loop(
     const r = await runDataLoad(pool, systemContext('data-load'), loadStore, {
       trigger: 'schedule',
     });
-    if (r)
+    if (r) {
       logger.info(
         {
           load: r.load.number,
@@ -163,10 +165,35 @@ const dataLoad = new Loop(
         },
         'Changes loaded for the data platform',
       );
+      dataDelivery?.wake();
+    }
     return r?.more ?? false;
   },
   logger,
 );
+const destination = config.DATA_PLATFORM_URL
+  ? dataDestination(config.DATA_PLATFORM_URL, { azureClientId: config.AZURE_CLIENT_ID })
+  : null;
+const dataDelivery = destination
+  ? new Loop(
+      'data-delivery',
+      config.DATA_LOAD_INTERVAL_MS,
+      async () => {
+        const r = await deliverDataLoads(
+          pool,
+          systemContext('data-delivery'),
+          loadStore,
+          destination,
+        );
+        if (r.delivered)
+          logger.info({ delivered: r.delivered }, 'Loads delivered to the data platform');
+        // A refused load is retried at the next interval; later loads wait behind it.
+        if (r.failed) logger.error(r.failed, 'A load could not be delivered to the data platform');
+        return r.more;
+      },
+      logger,
+    )
+  : null;
 const loops = [
   relay,
   dispatch,
@@ -177,6 +204,7 @@ const loops = [
   billingSend,
   licenceAlerts,
   dataLoad,
+  ...(dataDelivery ? [dataDelivery] : []),
   ...agentLoops,
 ];
 for (const loop of loops) loop.start();

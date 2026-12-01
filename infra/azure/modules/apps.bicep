@@ -28,6 +28,10 @@ param workbenchClientId string
 param apiPublicUrl string
 param workbenchPublicUrl string
 param mailFrom string
+@description('The data platform container loads are delivered to; empty for none.')
+param dataPlatformUrl string
+@description('The client ID of the apps identity, which the worker writes to the data platform with.')
+param identityClientId string
 param tags object
 
 var identity = { type: 'UserAssigned', userAssignedIdentities: { '${identityId}': {} } }
@@ -56,6 +60,7 @@ var common = [
   { name: 'NODE_ENV', value: 'production' }
   { name: 'LOG_LEVEL', value: 'info' }
 ]
+var dataPlatform = empty(dataPlatformUrl) ? [] : [{ name: 'DATA_PLATFORM_URL', value: dataPlatformUrl }]
 func secretsNamed(all array, wanted array) array => filter(all, s => contains(wanted, s.name))
 
 resource api 'Microsoft.App/containerApps@2025-01-01' = {
@@ -92,7 +97,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'CORS_ORIGINS', value: workbenchPublicUrl }
             { name: 'PUBLIC_API_URL', value: apiPublicUrl }
             { name: 'FILE_STORE_DIR', value: '/data' }
-          ])
+          ], dataPlatform)
           probes: [
             { type: 'Liveness', httpGet: { path: '/health/live', port: 4000 }, periodSeconds: 15 }
             { type: 'Readiness', httpGet: { path: '/health/ready', port: 4000 }, periodSeconds: 10 }
@@ -139,7 +144,8 @@ resource worker 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'OIDC_AUDIENCE', value: oidcAudience }
             { name: 'FILE_STORE_DIR', value: '/data' }
             { name: 'BILLING_DROP_DIR', value: '/data/billing-outbox' }
-          ], hasAnthropicKey ? [{ name: 'ANTHROPIC_API_KEY', secretRef: 'anthropic-api-key' }] : [], hasSmtp ? [
+            { name: 'AZURE_CLIENT_ID', value: identityClientId }
+          ], dataPlatform, hasAnthropicKey ? [{ name: 'ANTHROPIC_API_KEY', secretRef: 'anthropic-api-key' }] : [], hasSmtp ? [
             { name: 'SMTP_URL', secretRef: 'smtp-url' }
             { name: 'MAIL_FROM', value: mailFrom }
           ] : [])

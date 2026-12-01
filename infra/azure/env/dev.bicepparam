@@ -13,6 +13,8 @@ param registrySku = 'Basic'
 param serviceCpu = '0.5'
 param serviceMemory = '1Gi'
 param apiMinReplicas = 1
+param dataPlatformUrl = readEnvironmentVariable('ASTRA_DATA_PLATFORM_URL', '')
+param createDataLake = true
 
 param databaseSkuName = 'Standard_B2s'
 param databaseSkuTier = 'Burstable'

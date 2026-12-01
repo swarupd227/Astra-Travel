@@ -236,8 +236,23 @@ export const DataLoadStatusSchema = z.object({
     withinTarget: z.boolean(),
   }),
   targetSeconds: z.number().int(),
-  /** Where loads are delivered. No data platform connection has been supplied, so they are files in the platform's store. */
+  /** Where loads are delivered, in words. */
   destination: z.string(),
+  /** Delivery of the loads to the data platform (E14-F03-S05). */
+  delivery: z.object({
+    configured: z.boolean(),
+    /** Loads this destination has not received yet. */
+    waiting: z.number().int(),
+    /** How long the oldest of them has waited. */
+    oldestSeconds: z.number().int().nullable(),
+    lastDeliveredLoad: z.number().int().nullable(),
+    lastDeliveredAt: z.iso.datetime().nullable(),
+    /** Why the next load is still waiting, when its last attempt failed. */
+    lastError: z.string().nullable(),
+    targetSeconds: z.number().int(),
+    /** True when nothing has waited longer than the daily target. */
+    withinTarget: z.boolean(),
+  }),
 });
 
 export const ClaimsPolicySchema = z.object({

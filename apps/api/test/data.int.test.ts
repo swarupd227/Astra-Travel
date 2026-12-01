@@ -2,9 +2,15 @@
  * Increment 16b: the reporting model and catalogue (E12-F01-S01), loads to the data platform with quality checks
  * (E12-F01-S02) and the claims feed (E12-F01-S03), from real binds and changes through the API. Synthetic data.
  */
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DATA_CATALOGUE } from '@astra/contracts';
+import { dataDestination, deliverDataLoads, systemContext } from '@astra/platform';
 import { createTestApp, requireEnv, resetDatabase, type TestContext } from './helpers';
 import { addDays, publishedStack, send, type Stack } from './fixtures';
 
@@ -13,6 +19,8 @@ let st: Stack;
 let admin: string;
 let claims: string;
 let n = 0;
+/** A directory standing for the data platform's storage. */
+const lake = mkdtempSync(join(tmpdir(), 'astra-lake-'));
 let policy: { id: string; number: string; premium: string };
 
 async function sell(name: string) {
@@ -74,14 +82,17 @@ const file = async (loadId: string, name: string) => {
 };
 
 beforeAll(async () => {
-  t = await createTestApp();
+  t = await createTestApp({ DATA_PLATFORM_URL: pathToFileURL(lake).href });
   await resetDatabase();
   st = await publishedStack(t);
   admin = st.tokens.admin;
   claims = await t.idp.token({ roles: ['cover_verifier'], sub: 'svc-claims' });
   policy = await sell('Ada');
 }, 300_000);
-afterAll(async () => t.close());
+afterAll(async () => {
+  await t.close();
+  rmSync(lake, { recursive: true, force: true });
+});
 
 describe('the reporting model and its catalogue (E12-F01-S01)', () => {
   it('publishes definitions that match the database views column for column', async () => {
@@ -200,6 +211,99 @@ describe('loads to the data platform (E12-F01-S02)', () => {
     expect((await get(`/v1/data-loads/${load.id}/files/secrets.ndjson`, admin)).statusCode).toBe(
       404,
     );
+  });
+
+  it('delivers each load to the data platform, manifest last, retrying a refused one in order (E14-F03-S05)', async () => {
+    const ctx = systemContext('data-delivery-test');
+    const destination = dataDestination(pathToFileURL(lake).href);
+    const status = async () => (await get('/v1/data-loads', admin)).json().delivery;
+    expect(await status()).toMatchObject({
+      configured: true,
+      waiting: 2,
+      lastDeliveredLoad: null,
+      withinTarget: true,
+    });
+
+    // The destination refuses the second load: the first arrives, and the second waits with the reason.
+    const [first, second] = (await get('/v1/data-loads', admin))
+      .json()
+      .items.map((l: { number: number }) => l.number)
+      .sort((a: number, b: number) => a - b) as [number, number];
+    const written: string[] = [];
+    const refusing = {
+      label: destination.label,
+      put: async (path: string, body: Buffer, type: string) => {
+        if (path.includes(`load-${String(second).padStart(8, '0')}`))
+          throw new Error('The storage is unavailable.');
+        written.push(path);
+        await destination.put(path, body, type);
+      },
+    };
+    expect(await deliverDataLoads(t.pool, ctx, t.files, refusing)).toEqual({
+      delivered: 1,
+      failed: { load: second, error: 'The storage is unavailable.' },
+      more: false,
+    });
+    // The manifest is the last file of the load that arrived (the catalogue of the next one follows it).
+    expect(written.filter((p) => !p.includes('/_catalogue/')).at(-1)).toMatch(
+      /_manifests\/load-\d{8}\.json$/,
+    );
+    expect(await status()).toMatchObject({
+      waiting: 1,
+      lastDeliveredLoad: first,
+      lastError: 'The storage is unavailable.',
+    });
+
+    expect(await deliverDataLoads(t.pool, ctx, t.files, destination)).toMatchObject({
+      delivered: 1,
+      failed: null,
+    });
+    expect(await status()).toMatchObject({
+      waiting: 0,
+      lastDeliveredLoad: second,
+      lastError: null,
+    });
+    expect(await deliverDataLoads(t.pool, ctx, t.files, destination)).toMatchObject({
+      delivered: 0,
+    });
+    const attempts = await asOwner((c) =>
+      c.query<{ attempts: number }>(
+        `SELECT d.attempts FROM integration.data_deliveries d JOIN integration.data_loads l ON l.id = d.load_id ORDER BY l.number`,
+      ),
+    );
+    expect(attempts.rows.map((r) => r.attempts)).toEqual([1, 2]);
+
+    // What a reader takes: only what the manifest lists, each file matching its hash, with no personal data.
+    const manifests = readdirSync(join(lake, 'astra', 'v1', '_manifests')).sort();
+    expect(manifests).toHaveLength(2);
+    const manifest = JSON.parse(
+      readFileSync(join(lake, 'astra', 'v1', '_manifests', manifests[0]!), 'utf8'),
+    ) as {
+      format: string;
+      files: { entity: string; path: string; sha256: string; rows: number }[];
+    };
+    expect(manifest.format).toBe('astra.dataplatform.v1');
+    expect(manifest.files.map((f) => f.entity)).toContain('premiums');
+    for (const f of manifest.files) {
+      expect(f.path).toMatch(
+        /^astra\/v1\/[a-z_]+\/load_date=\d{4}-\d{2}-\d{2}\/load-\d{8}\.ndjson$/,
+      );
+      const body = readFileSync(join(lake, ...f.path.split('/')));
+      expect(createHash('sha256').update(body).digest('hex')).toBe(f.sha256);
+      expect(body.toString()).not.toMatch(/Ada|1970-04-04/);
+    }
+
+    // Pointing at another destination, such as the real data platform, sends it everything from the first load.
+    const replacement = mkdtempSync(join(tmpdir(), 'astra-lake-'));
+    expect(
+      await deliverDataLoads(
+        t.pool,
+        ctx,
+        t.files,
+        dataDestination(pathToFileURL(replacement).href),
+      ),
+    ).toMatchObject({ delivered: 2, failed: null });
+    rmSync(replacement, { recursive: true, force: true });
   });
 
   it('search finds a changed trip by where it goes now, not where it was first quoted', async () => {

@@ -34,6 +34,7 @@ var zoneNames = [
   'privatelink.postgres.database.azure.com'
   'privatelink.file.${environment().suffixes.storage}'
   'privatelink.vaultcore.azure.net'
+  'privatelink.blob.${environment().suffixes.storage}'
 ]
 
 resource zones 'Microsoft.Network/privateDnsZones@2024-06-01' = [
@@ -61,3 +62,4 @@ output endpointSubnetId string = vnet.properties.subnets[1].id
 output postgresZoneId string = zones[0].id
 output fileZoneId string = zones[1].id
 output vaultZoneId string = zones[2].id
+output blobZoneId string = zones[3].id
