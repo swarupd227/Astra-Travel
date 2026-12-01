@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { AgentRun, Proposal } from '@astra/contracts';
 import { api } from '@/lib/api';
 import { sentenceCase } from '@/lib/format';
+import { AgentMark } from '@/components/copilot/agent-mark';
 import { load } from '@/components/error-panel';
 import { Badge, Card, CardHeader } from '@/components/ui/primitives';
 import { LocalTime } from '@/components/ui/time';
@@ -46,7 +47,12 @@ export async function AgentProposals({
   return (
     <Card className="mb-6">
       <CardHeader
-        title={`${agentName} (${agentId})`}
+        title={
+          <span className="flex items-center gap-2">
+            <AgentMark size="sm" />
+            {agentName} ({agentId})
+          </span>
+        }
         description={description}
         actions={
           canAsk ? (

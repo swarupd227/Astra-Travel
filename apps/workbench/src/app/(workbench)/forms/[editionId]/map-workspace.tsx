@@ -1,7 +1,16 @@
 'use client';
 
 import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, MousePointerSquareDashed, Pencil, Plus, Trash2 } from 'lucide-react';
+import clsx from 'clsx';
+import {
+  ArrowDown,
+  CheckCircle2,
+  LocateFixed,
+  MousePointerSquareDashed,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import {
   VARIABLE_TYPE_LABELS,
   VARIABLE_TYPES,
@@ -71,6 +80,7 @@ function FormTextView({
   pageStarts,
   variables,
   candidates,
+  focus,
   onPick,
   containerRef,
 }: {
@@ -78,6 +88,7 @@ function FormTextView({
   pageStarts: number[];
   variables: FormVariable[];
   candidates: BracketSpan[];
+  focus: number | null;
   onPick: (s: {
     start: number;
     end: number;
@@ -145,11 +156,13 @@ function FormTextView({
         type="button"
         data-start={m.start}
         onClick={() => onPick({ start: m.start, end: m.end, existing: v, candidate: m.candidate })}
-        className={
+        className={clsx(
+          'rounded-sm px-0.5 text-left text-fg underline decoration-2 underline-offset-2',
           v
-            ? 'rounded-sm bg-success-soft px-0.5 text-left text-fg underline decoration-success decoration-2 underline-offset-2 hover:bg-success/20'
-            : 'rounded-sm bg-warning-soft px-0.5 text-left text-fg underline decoration-warning decoration-dotted decoration-2 underline-offset-2 hover:bg-warning/20'
-        }
+            ? 'bg-success-soft decoration-success hover:bg-success/20'
+            : 'bg-warning-soft decoration-warning decoration-dotted hover:bg-warning/20',
+          focus === m.start && 'ring-2 ring-primary',
+        )}
         aria-label={
           v
             ? `Variable ${v.key}: ${text.slice(m.start, m.end)}`
@@ -520,10 +533,34 @@ export function MapWorkspace({
   const [approveState, approve] = useActionState(approveMap, idle);
   const variables = map?.variables ?? [];
   const unmapped = brackets.filter((b) => !b.mapped);
+  const mapped = brackets.length - unmapped.length;
+  const [tab, setTab] = useState<'suggested' | 'variables'>('suggested');
+  const [focus, setFocus] = useState<number | null>(null);
+  const [find, setFind] = useState('');
+  // Suggestions are worked through while a draft is being edited; otherwise the variables are what there is.
+  const shown = editing && unmapped.length && tab === 'suggested' ? 'suggested' : 'variables';
+  const wanted = find.trim().toLowerCase();
+  const listed = wanted
+    ? variables.filter((v) =>
+        `${v.key} ${v.label} ${VARIABLE_TYPE_LABELS[v.type]}`.toLowerCase().includes(wanted),
+      )
+    : variables;
+
+  /** Scrolls the form text to a passage and outlines it. */
+  const show = (start: number) => {
+    setFocus(start);
+    const el = textRef.current?.querySelector<HTMLElement>(`[data-start="${start}"]`);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+  const nextSuggestion = () => {
+    const next = unmapped.find((b) => focus === null || b.start > focus) ?? unmapped[0];
+    if (next) show(next.start);
+  };
 
   const open = (start: number, end: number, existing?: FormVariable, candidate?: BracketSpan) => {
     if (!editing) return;
     const excerpt = text.slice(start, end);
+    setFocus(start);
     setEditor(
       existing
         ? {
@@ -574,8 +611,14 @@ export function MapWorkspace({
     open(start, end);
   };
 
+  const locate = (start: number) => (
+    <Button variant="ghost" size="sm" aria-label="Show in the form" onClick={() => show(start)}>
+      <LocateFixed aria-hidden className="size-4" />
+    </Button>
+  );
+
   return (
-    <Card>
+    <Card id="variable-map" className="scroll-mt-20">
       <CardHeader
         title={map ? `Variable map, version ${map.version}` : 'Variable map'}
         description={
@@ -603,8 +646,22 @@ export function MapWorkspace({
           <FormMessage state={approveState} />
         </div>
       ) : null}
-      <div className="grid lg:grid-cols-5">
-        <div className="border-b border-border lg:col-span-3 lg:border-b-0 lg:border-r">
+      {map && brackets.length ? (
+        <div className="border-b border-border px-5 py-3">
+          <p className="text-sm text-fg">
+            <strong>{mapped}</strong> of {brackets.length} bracketed passages mapped
+            {unmapped.length ? `, ${unmapped.length} left` : ''}
+          </p>
+          <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted">
+            <div
+              className="h-full rounded-full bg-success"
+              style={{ width: `${(mapped / brackets.length) * 100}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-5">
+        <div className="min-w-0 border-b border-border lg:col-span-3 lg:border-r lg:border-b-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-2 text-xs text-muted">
             <span className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1">
@@ -622,11 +679,18 @@ export function MapWorkspace({
                 Suggested, not mapped
               </span>
             </span>
-            {editing ? (
-              <Button variant="secondary" size="sm" onClick={mapSelection}>
-                <MousePointerSquareDashed aria-hidden className="size-4" /> Map selected text
-              </Button>
-            ) : null}
+            <span className="flex flex-wrap gap-2">
+              {unmapped.length ? (
+                <Button variant="ghost" size="sm" onClick={nextSuggestion}>
+                  <ArrowDown aria-hidden className="size-4" /> Next suggestion
+                </Button>
+              ) : null}
+              {editing ? (
+                <Button variant="secondary" size="sm" onClick={mapSelection}>
+                  <MousePointerSquareDashed aria-hidden className="size-4" /> Map selected text
+                </Button>
+              ) : null}
+            </span>
           </div>
           {hint ? (
             <p role="status" className="px-5 pt-3 text-sm text-warning">
@@ -638,69 +702,54 @@ export function MapWorkspace({
             pageStarts={pageStarts}
             variables={variables}
             candidates={brackets}
+            focus={focus}
             containerRef={textRef}
             onPick={(s) => open(s.start, s.end, s.existing, s.candidate)}
           />
         </div>
-        <div className="space-y-6 p-5 lg:col-span-2">
-          <section aria-labelledby="vars-h">
-            <h3 id="vars-h" className="mb-2 text-sm font-semibold text-fg">
-              Variables <Badge tone="neutral">{variables.length}</Badge>
-            </h3>
-            {variables.length === 0 ? (
-              <p className="text-sm text-muted">
-                {editing
-                  ? 'Choose highlighted wording, or select wording and map it.'
-                  : 'None yet.'}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border rounded-lg border border-border">
-                {variables.map((v) => (
-                  <li key={v.key} className="flex items-start justify-between gap-2 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs text-fg">{v.key}</p>
-                      <p className="text-sm text-fg">{v.label}</p>
-                      <p className="text-xs text-muted">
-                        {VARIABLE_TYPE_LABELS[v.type]} · {describe(v)} · page {v.page}
-                      </p>
-                    </div>
-                    {editing ? (
-                      <div className="flex shrink-0 gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Edit ${v.key}`}
-                          onClick={() => open(v.textStart, v.textEnd, v)}
-                        >
-                          <Pencil aria-hidden className="size-4" />
-                        </Button>
-                        <SmallAction
-                          action={removeVariable}
-                          fields={{ mapId: draft!.id, editionId, key: v.key }}
-                          label="Remove"
-                          pending="…"
-                          icon={<Trash2 aria-hidden className="size-4" />}
-                        />
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+        <div className="min-w-0 space-y-4 p-5 lg:col-span-2">
           {editing && unmapped.length ? (
+            <div role="group" aria-label="What to list" className="flex gap-2">
+              {(
+                [
+                  ['suggested', 'To map', unmapped.length],
+                  ['variables', 'Mapped', variables.length],
+                ] as const
+              ).map(([id, label, n]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={shown === id}
+                  onClick={() => setTab(id)}
+                  className={clsx(
+                    'flex-1 rounded-lg border px-3 py-2 text-sm font-medium',
+                    shown === id
+                      ? 'border-primary bg-primary-soft text-primary'
+                      : 'border-border text-muted hover:bg-surface-muted',
+                  )}
+                >
+                  {label} ({n})
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {shown === 'suggested' ? (
             <section aria-labelledby="sugg-h">
-              <h3 id="sugg-h" className="mb-2 text-sm font-semibold text-fg">
+              <h3 id="sugg-h" className="mb-1 text-sm font-semibold text-fg">
                 Suggested from the form <Badge tone="warning">{unmapped.length}</Badge>
               </h3>
               <p className="mb-2 text-xs text-muted">
-                Read from the bracketed wording. Check each one against the filing before saving.
+                Read from the bracketed wording by the platform’s own rules. Check each one against
+                the filing before saving.
               </p>
-              <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+              <ul className="max-h-[55vh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
                 {unmapped.map((b) => (
                   <li
                     key={`${b.start}-${b.end}`}
-                    className="flex items-start justify-between gap-2 px-3 py-2"
+                    className={clsx(
+                      'flex items-start justify-between gap-2 px-3 py-2',
+                      focus === b.start && 'bg-primary-soft',
+                    )}
                   >
                     <div className="min-w-0">
                       <p className="truncate font-serif text-sm text-fg" title={b.text}>
@@ -712,26 +761,103 @@ export function MapWorkspace({
                           : 'No clear type: choose one.'}
                       </p>
                     </div>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => open(b.start, b.end, undefined, b)}
-                    >
-                      Map
-                    </Button>
+                    <div className="flex shrink-0 gap-1">
+                      {locate(b.start)}
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => open(b.start, b.end, undefined, b)}
+                      >
+                        Map
+                      </Button>
+                    </div>
                   </li>
                 ))}
               </ul>
             </section>
-          ) : null}
+          ) : (
+            <section aria-labelledby="vars-h">
+              <h3 id="vars-h" className="mb-2 text-sm font-semibold text-fg">
+                Variables <Badge tone="neutral">{variables.length}</Badge>
+              </h3>
+              {variables.length > 8 ? (
+                <Input
+                  type="search"
+                  aria-label="Find a variable"
+                  placeholder="Find by name or type"
+                  className="mb-2"
+                  value={find}
+                  onChange={(e) => setFind(e.target.value)}
+                />
+              ) : null}
+              {variables.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-sm text-muted">
+                  {editing
+                    ? 'Choose highlighted wording, or select wording and map it.'
+                    : 'None yet.'}
+                </p>
+              ) : listed.length === 0 ? (
+                <p className="text-sm text-muted">No variable matches.</p>
+              ) : (
+                <ul className="max-h-[55vh] divide-y divide-border overflow-y-auto rounded-lg border border-border">
+                  {listed.map((v) => (
+                    <li
+                      key={v.key}
+                      className={clsx(
+                        'flex items-start justify-between gap-2 px-3 py-2.5',
+                        focus === v.textStart && 'bg-primary-soft',
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium break-words text-fg">{v.label}</p>
+                        <p className="text-xs break-words text-muted">
+                          {VARIABLE_TYPE_LABELS[v.type]} · {describe(v)} · page {v.page}
+                        </p>
+                        <p className="font-mono text-[11px] break-all text-muted">{v.key}</p>
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        {locate(v.textStart)}
+                        {editing ? (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Edit ${v.key}`}
+                              onClick={() => open(v.textStart, v.textEnd, v)}
+                            >
+                              <Pencil aria-hidden className="size-4" />
+                            </Button>
+                            <SmallAction
+                              action={removeVariable}
+                              fields={{ mapId: draft!.id, editionId, key: v.key }}
+                              label="Remove"
+                              pending="…"
+                              icon={<Trash2 aria-hidden className="size-4" />}
+                            />
+                          </>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           {draft && canEdit ? (
             <section
               aria-labelledby="approve-h"
-              className="space-y-3 rounded-lg border border-border p-4"
+              className="space-y-3 rounded-lg border border-border bg-surface-muted/50 p-4"
             >
               <h3 id="approve-h" className="text-sm font-semibold text-fg">
                 Approve
               </h3>
+              {unmapped.length ? (
+                <p className="text-sm text-muted">
+                  {unmapped.length} bracketed passage{unmapped.length === 1 ? ' is' : 's are'} not
+                  mapped. Approve only if the plan never needs to set{' '}
+                  {unmapped.length === 1 ? 'it' : 'them'}.
+                </p>
+              ) : null}
               {draft.contributors.includes(me) ? (
                 <Notice tone="neutral">
                   You built or edited this draft, so someone else must approve it.

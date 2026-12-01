@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft, Download, ListTree } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Download, ListTree } from 'lucide-react';
 import type {
   BracketSpan,
   FormEdition,
@@ -12,6 +12,7 @@ import { nameOf, peopleNames } from '@/lib/people';
 import { bytes, FILING_STATUS_TONES, filingInForce, sentenceCase } from '@/lib/format';
 import { AccessDenied } from '@/components/access-denied';
 import { ErrorPanel, load } from '@/components/error-panel';
+import { BackLink } from '@/components/ui/back-link';
 import {
   Badge,
   Card,
@@ -64,15 +65,44 @@ export default async function EditionPage({
     current?.data?.approvedBy,
   ]);
   const canFile = me.permissions.includes('filings:manage');
+  const inForce = e.filings.filter((f) => filingInForce(f, today)).map((f) => f.state);
+  const steps = [
+    {
+      title: 'Document',
+      done: e.textLength > 0,
+      detail: `${e.pageCount} page${e.pageCount === 1 ? '' : 's'} read · ${bytes(e.sizeBytes)}`,
+      href: '#document',
+    },
+    {
+      title: 'Filing',
+      done: inForce.length > 0,
+      detail: inForce.length
+        ? `Approved today in ${inForce.join(', ')}`
+        : e.filings.length
+          ? 'Recorded, but no approval covers today'
+          : 'Not recorded in any state',
+      href: '#filings',
+    },
+    {
+      title: 'Variable map',
+      done: !!e.currentMap,
+      detail: [
+        e.currentMap
+          ? `Version ${e.currentMap.version} with ${e.currentMap.variables} variables`
+          : e.draftMap
+            ? null
+            : 'Not started',
+        e.draftMap ? `Draft version ${e.draftMap.version} waiting for approval` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      href: '#variable-map',
+    },
+  ];
 
   return (
     <>
-      <Link
-        href="/forms"
-        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg"
-      >
-        <ChevronLeft aria-hidden className="size-4" /> Forms & schedules
-      </Link>
+      <BackLink href="/forms">Forms & schedules</BackLink>
       <PageHeader
         eyebrow={`${sentenceCase(e.kind)} · ${e.insurer}`}
         title={e.title}
@@ -100,7 +130,7 @@ export default async function EditionPage({
           </>
         }
       />
-      <div className="mb-6 space-y-3">
+      <div className="mb-6 space-y-3 empty:hidden">
         {loaded ? (
           <Notice tone="success" title="Edition loaded">
             {e.pageCount} page{e.pageCount === 1 ? '' : 's'} of text were read. Record its filings
@@ -117,8 +147,73 @@ export default async function EditionPage({
         ) : null}
       </div>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
+      <ol className="mb-6 grid gap-3 md:grid-cols-3">
+        {steps.map((step) => (
+          <li key={step.title}>
+            <a
+              href={step.href}
+              className="flex h-full gap-3 rounded-2xl border border-border bg-surface p-4 shadow-card hover:border-border-strong"
+            >
+              {step.done ? (
+                <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-success" />
+              ) : (
+                <CircleDashed aria-hidden className="mt-0.5 size-5 shrink-0 text-warning" />
+              )}
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-fg">
+                  {step.title}
+                  <span className="sr-only">{step.done ? ': done' : ': not yet'}</span>
+                </span>
+                <span className="block text-sm break-words text-muted">{step.detail}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+
+      {e.kind === 'rate_manual' ? (
+        <AgentProposals
+          subjectId={e.id}
+          kind="rate_manual"
+          agentId="AG-02"
+          agentName="Rate Manual Ingestion"
+          question={`Draft the tables and formula of the rate manual in document ${e.id} (${e.formNumber}, edition ${e.edition}).`}
+          askLabel="Ask for a draft manual"
+          description="Reads this filed manual page by page and drafts its tables and formula. A rating analyst compares the draft with the filed pages and loads it as a draft manual; nothing is published."
+          canAsk={
+            me.permissions.includes('agents:use') && me.permissions.includes('proposals:create')
+          }
+          asked={asked}
+        />
+      ) : (
+        <AgentProposals
+          subjectId={e.id}
+          kind="variable_map"
+          agentId="AG-01"
+          agentName="Form Configuration"
+          question={`Propose the variable map for edition ${e.id}, the ${e.kind} "${e.title}" (${e.formNumber}, edition ${e.edition}).`}
+          askLabel="Ask for a proposed map"
+          description="Reads this form and proposes every variable with its type, filed range and source text. A product manager accepts, corrects or rejects each one; nothing is saved until then."
+          canAsk={
+            me.permissions.includes('agents:use') && me.permissions.includes('proposals:create')
+          }
+          asked={asked}
+        />
+      )}
+      <MapWorkspace
+        editionId={e.id}
+        text={text.data.text}
+        pageStarts={text.data.pageStarts}
+        brackets={brackets.data?.items ?? []}
+        draft={draft?.data ?? null}
+        current={current?.data ?? null}
+        canEdit={me.permissions.includes('forms:manage')}
+        me={me.subject}
+        names={names}
+        datasets={(datasets?.data?.items ?? []).map((d) => ({ code: d.code, name: d.name }))}
+      />
+      <div id="filings" className="mt-6 grid scroll-mt-20 items-start gap-6 lg:grid-cols-3">
+        <Card id="document" className="scroll-mt-20 lg:col-span-1">
           <CardHeader title="Edition" />
           <div className="p-5">
             <DescriptionList
@@ -209,48 +304,6 @@ export default async function EditionPage({
           </div>
         </Card>
       </div>
-
-      {e.kind === 'rate_manual' ? (
-        <AgentProposals
-          subjectId={e.id}
-          kind="rate_manual"
-          agentId="AG-02"
-          agentName="Rate Manual Ingestion"
-          question={`Draft the tables and formula of the rate manual in document ${e.id} (${e.formNumber}, edition ${e.edition}).`}
-          askLabel="Ask for a draft manual"
-          description="Reads this filed manual page by page and drafts its tables and formula. A rating analyst compares the draft with the filed pages and loads it as a draft manual; nothing is published."
-          canAsk={
-            me.permissions.includes('agents:use') && me.permissions.includes('proposals:create')
-          }
-          asked={asked}
-        />
-      ) : (
-        <AgentProposals
-          subjectId={e.id}
-          kind="variable_map"
-          agentId="AG-01"
-          agentName="Form Configuration"
-          question={`Propose the variable map for edition ${e.id}, the ${e.kind} "${e.title}" (${e.formNumber}, edition ${e.edition}).`}
-          askLabel="Ask for a proposed map"
-          description="Reads this form and proposes every variable with its type, filed range and source text. A product manager accepts, corrects or rejects each one; nothing is saved until then."
-          canAsk={
-            me.permissions.includes('agents:use') && me.permissions.includes('proposals:create')
-          }
-          asked={asked}
-        />
-      )}
-      <MapWorkspace
-        editionId={e.id}
-        text={text.data.text}
-        pageStarts={text.data.pageStarts}
-        brackets={brackets.data?.items ?? []}
-        draft={draft?.data ?? null}
-        current={current?.data ?? null}
-        canEdit={me.permissions.includes('forms:manage')}
-        me={me.subject}
-        names={names}
-        datasets={(datasets?.data?.items ?? []).map((d) => ({ code: d.code, name: d.name }))}
-      />
     </>
   );
 }

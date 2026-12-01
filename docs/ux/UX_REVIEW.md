@@ -317,11 +317,22 @@ so the page shows none.
 | Major | The manual list did not say what was waiting for whom. | Views by status, progress for each manual, and the next step ("You can approve it"). |
 | Major | A manual's page showed its formula as one line of symbols and its tables as hundreds of chips. | The formula as ordered steps linked to tables; tables as readable grids with a finder; failed parity cases first; the parity agent shown with its true state. |
 
+## 10. Forms and variable maps, 2026-11-30
+
+| Severity | What a user experienced | Fix |
+| --- | --- | --- |
+| Major | The forms list did not show which editions still needed work, and had no way to find one. | A "Needs work" view and views by kind, a finder, and each edition's next step. |
+| Major | A form edition opened on file details and a hash; the variable map was far down. | Where it stands (document, filing, variable map) comes first and links to each part; then the agent and the map; filings and file details follow. |
+| Major | Mapping a long form meant hunting for highlights and scrolling two lists. | A count and bar of bracketed passages mapped; "To map" and "Mapped" lists; any item can be shown in the text; "Next suggestion" walks the form; a finder for long maps. |
+| Minor | Approval did not say what was still unmapped. | It says how many bracketed passages are not mapped. |
+
+The benefit catalogue editor, reached from a schedule, was not redesigned.
+
 ## Left to do
 
 - The sign-in page’s look is Keycloak’s theme (`infra/`), outside the workbench.
-- Deeper redesign of the other pages listed in section 7: forms and variable maps, reference data, card
-  programmes and feeds, billing and compliance.
+- Deeper redesign of the other pages listed in section 7: the benefit catalogue editor, reference data,
+  card programmes and feeds, billing and compliance.
 - A plan version whose benefits were saved before the underwriter field existed does not open (API,
   `apps/api/src/routes/plans.ts`).
 - Taking or assigning several queue items at once.
