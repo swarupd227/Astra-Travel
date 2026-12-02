@@ -15,6 +15,7 @@ param serviceMemory = '1Gi'
 param apiMinReplicas = 1
 param dataPlatformUrl = readEnvironmentVariable('ASTRA_DATA_PLATFORM_URL', '')
 param createDataLake = true
+param allowSyntheticContent = true
 
 param databaseSkuName = 'Standard_B2s'
 param databaseSkuTier = 'Burstable'
@@ -48,4 +49,5 @@ param secrets = {
   'keycloak-admin-password': readEnvironmentVariable('ASTRA_KEYCLOAK_ADMIN_PASSWORD')
   'staff-user-password': readEnvironmentVariable('ASTRA_STAFF_USER_PASSWORD')
   'admin-user-password': readEnvironmentVariable('ASTRA_ADMIN_USER_PASSWORD')
+  'idp-admin-client-secret': readEnvironmentVariable('ASTRA_IDP_ADMIN_CLIENT_SECRET')
 }

@@ -9,6 +9,7 @@ import type { Tx } from '@astra/platform';
  */
 
 export interface FilingRow {
+  synthetic: boolean;
   id: string;
   state: string;
   insurer: string;

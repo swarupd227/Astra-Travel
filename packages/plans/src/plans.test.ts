@@ -260,6 +260,40 @@ describe('plan checks (E01-F03)', () => {
 });
 
 describe('rating requests from a plan', () => {
+  it('passes removed exclusions and supplemental benefits to the benefit that sells them', () => {
+    const q = planToQuote(
+      plan({
+        benefits: [
+          {
+            code: 'trip_cancellation',
+            packaging: 'standalone_optional',
+            ratingBenefit: 'TCAN',
+            underwriter: null,
+            waivedExclusions: ['pre_existing'],
+            supplemental: [{ code: 'supplemental', amount: '2500' }],
+          },
+        ],
+      }),
+      cat,
+      'DE',
+      {
+        rateDate: '2026-11-01',
+        travellers: [{ id: 'A', age: 45 }],
+        trip: {
+          purchaseDate: '2026-11-21',
+          departureDate: '2026-12-11',
+          returnDate: '2026-12-20',
+          destinations: [],
+        },
+        account: { notCollected: [] },
+      },
+    );
+    expect(q.benefits[0]!.plan).toMatchObject({
+      waivedExclusions: ['pre_existing'],
+      supplemental: [{ code: 'supplemental', amount: '2500' }],
+    });
+  });
+
   it('takes package type, perils by coverage level and the lookback period from the plan', () => {
     const q = planToQuote(
       plan({

@@ -25,6 +25,7 @@ beforeAll(async () => {
     SECRETS_KEK_ID: 'test',
     SECRETS_KEK: randomBytes(32).toString('base64'),
     FILE_STORE_DIR: files,
+    ALLOW_SYNTHETIC_CONTENT: 'true',
   });
 }, 60_000);
 afterAll(async () => {
@@ -55,12 +56,45 @@ describe('sample data', () => {
         `SELECT count(*) AS n FROM platform.accounts WHERE status = 'active' AND NOT sandbox`,
       ),
     ).toBeGreaterThanOrEqual(19);
-    expect(await count(`SELECT count(*) AS n FROM card.programmes WHERE status = 'live'`)).toBe(5);
+    // Five programmes sell; a sixth is being moved, rehearsed twice with every sampled answer matching.
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM card.programmes WHERE status = 'live' AND rehearses_programme_id IS NULL`,
+      ),
+    ).toBe(5);
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM card.migration_checks WHERE kind = 'rehearsal' AND mismatched = 0`,
+      ),
+    ).toBe(2);
+
+    // Everything the loader filed is labelled synthetic, and so is everything priced and issued from it.
+    for (const table of [
+      'refdata.versions',
+      'compliance.filings',
+      'studio.form_editions',
+      'rating.manuals',
+      'underwriting.sanctions_lists',
+    ]) {
+      expect(await count(`SELECT count(*) AS n FROM ${table}`), table).toBeGreaterThan(0);
+      expect(await count(`SELECT count(*) AS n FROM ${table} WHERE NOT synthetic`), table).toBe(0);
+    }
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM policies.quotes WHERE result->'syntheticInputs' ? 'rates'`,
+      ),
+    ).toBeGreaterThan(0);
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM documents.documents WHERE policy_id IS NOT NULL AND status = 'issued'
+            AND text NOT LIKE 'SYNTHETIC SAMPLE%'`,
+      ),
+    ).toBe(0);
 
     const again = await configureProduct(client, log);
     expect(again.map((p) => p.versionId)).toEqual(plans.map((p) => p.versionId));
     await runBusiness(client, log, seeded(1), again, { ...size, policies: 30 });
     expect(await policies()).toBeGreaterThanOrEqual(24);
-    expect(await count(`SELECT count(*) AS n FROM card.programmes`)).toBe(5);
+    expect(await count(`SELECT count(*) AS n FROM card.programmes`)).toBe(8);
   }, 600_000);
 });

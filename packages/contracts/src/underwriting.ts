@@ -344,6 +344,8 @@ export const SanctionsListSchema = z.object({
   entries: z.number().int(),
   aliases: z.number().int(),
   sha256: z.string(),
+  /** Stand-in content, not filed or supplied by the insurer: labelled wherever it is used. */
+  synthetic: z.boolean(),
   loadedBy: z.string(),
   loadedAt: z.iso.datetime({ offset: true }),
   decidedBy: z.string().nullable(),

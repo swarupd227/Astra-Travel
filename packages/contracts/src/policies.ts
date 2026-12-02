@@ -179,6 +179,8 @@ export const QuoteSchema = z.object({
   /** Whether the quote can be bound as it stands, and if not, why. */
   bindable: z.boolean(),
   notBindable: z.array(z.string()),
+  /** What the price rests on that is synthetic, for example "rates". Empty for filed content. */
+  syntheticInputs: z.array(z.string()).default([]),
   evaluation: EvaluationResultSchema,
 });
 export type Quote = z.infer<typeof QuoteSchema>;
@@ -282,7 +284,7 @@ export type PolicySnapshot = z.infer<typeof PolicySnapshotSchema>;
 
 export const PolicyEventSchema = z.object({
   seq: z.number().int(),
-  type: z.enum(['bound', 'status_changed', 'details_changed']),
+  type: z.enum(['bound', 'status_changed', 'details_changed', 'cover_extended']),
   occurredAt: z.iso.datetime({ offset: true }),
   actor: z.string(),
   actorName: z.string().nullable(),
@@ -347,3 +349,55 @@ export const PolicyVerificationSchema = z.object({
   reasons: z.array(z.string()),
 });
 export type PolicyVerification = z.infer<typeof PolicyVerificationSchema>;
+
+// ---------------- Filed extensions of cover (E05-F03-S02) ----------------
+
+export const EXTENSION_KINDS = [
+  'early_departure',
+  'late_return',
+  'baggage',
+  'hospitalisation',
+] as const;
+export type ExtensionKind = (typeof EXTENSION_KINDS)[number];
+export const EXTENSION_LABELS: Record<ExtensionKind, string> = {
+  early_departure: 'Early departure',
+  late_return: 'Late return',
+  baggage: 'Baggage held by the carrier',
+  hospitalisation: 'Hospitalisation',
+};
+
+/** What happened. Times are local date-times, as cover dates are. */
+export const ExtensionTriggerSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('early_departure'), departedAt: localDateTime }),
+  /** Leave the time out while the traveller is not yet home: cover runs to the filed limit. */
+  z.object({ kind: z.literal('late_return'), returnedAt: localDateTime.optional() }),
+  /** When the property was delivered or declared lost, or the latest time it is known to be held. */
+  z.object({ kind: z.literal('baggage'), heldUntil: localDateTime }),
+  z.object({
+    kind: z.literal('hospitalisation'),
+    reachedHomeAt: localDateTime.optional(),
+    maximumExhaustedAt: localDateTime.optional(),
+  }),
+]);
+export type ExtensionTrigger = z.infer<typeof ExtensionTriggerSchema>;
+
+export const ExtensionRequestSchema = z.object({
+  trigger: ExtensionTriggerSchema,
+  /** What caused it, for example the covered reason or the circumstances the form requires. */
+  reason: z.string().trim().min(10).max(1000),
+});
+
+export const ExtendedBenefitSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  from: z.object({ start: z.string(), end: z.string() }),
+  to: z.object({ start: z.string(), end: z.string() }),
+});
+
+export const PolicyExtensionsSchema = z.object({
+  /** The extensions the policy's plan files, with their limits in days where they have one. */
+  available: z.array(
+    z.object({ kind: z.enum(EXTENSION_KINDS), limitDays: z.number().int().nullable() }),
+  ),
+});
+export type PolicyExtensions = z.infer<typeof PolicyExtensionsSchema>;

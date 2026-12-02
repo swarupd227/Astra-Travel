@@ -329,6 +329,16 @@
       "groups": [
         "/astra-platform-admin"
       ]
+    },
+    {
+      "username": "service-account-astra-credential-admin",
+      "enabled": true,
+      "serviceAccountClientId": "astra-credential-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-clients"
+        ]
+      }
     }
   ],
   "clients": [
@@ -395,6 +405,19 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "astra-credential-admin",
+      "name": "Issues sandbox credentials for the API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${IDP_ADMIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
     }
   ]
 }

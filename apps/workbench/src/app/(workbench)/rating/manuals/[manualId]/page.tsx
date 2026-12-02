@@ -12,6 +12,7 @@ import { ErrorPanel, load } from '@/components/error-panel';
 import { BackLink } from '@/components/ui/back-link';
 import { ButtonLink } from '@/components/ui/button';
 import { Badge, Card, CardHeader, Notice, PageHeader } from '@/components/ui/primitives';
+import { Synthetic } from '@/components/synthetic';
 import { Table, TD, TH, THead, TR } from '@/components/ui/table';
 import { LocalTime } from '@/components/ui/time';
 import { ApproveManualForm, ParityForms, PublishManualForm } from '../../rating-forms';
@@ -132,6 +133,7 @@ export default async function ManualPage({
         actions={
           <>
             {m.illustrative ? <Badge tone="danger">Illustrative</Badge> : null}
+            <Synthetic when={m.synthetic} />
             <Badge tone={m.status === 'published' ? 'success' : 'primary'}>
               {sentenceCase(m.status)}
             </Badge>

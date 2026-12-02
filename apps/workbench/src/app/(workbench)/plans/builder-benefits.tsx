@@ -369,6 +369,14 @@ export function BenefitsSection({ ctx }: { ctx: BuilderContext }) {
                       />
                     </dl>
                   )}
+                  {pb.ratingBenefit ? (
+                    <Extras
+                      name={b.name}
+                      benefit={pb}
+                      editable={editStructure}
+                      onChange={(patch) => setBenefit(b.code, patch)}
+                    />
+                  ) : null}
                   {amounts(b.name, slotsOf(b, doc))}
                   {b.notes ? <p className="text-xs text-muted">{b.notes}</p> : null}
                 </>
@@ -526,6 +534,72 @@ export function BenefitsSection({ ctx }: { ctx: BuilderContext }) {
           ) : null}
         </section>
       ) : null}
+    </div>
+  );
+}
+
+type Extra = Pick<PlanDocument['benefits'][number], 'waivedExclusions' | 'supplemental'>;
+
+const codes = (text: string) =>
+  text
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+const supplements = (text: string) =>
+  codes(text).map((v) => {
+    const [code = '', amount = ''] = v.split(':').map((x) => x.trim());
+    return { code, amount };
+  });
+const written = (list: Extra['supplemental']) =>
+  (list ?? []).map((s) => `${s.code}:${s.amount}`).join(', ');
+
+/** What the benefit removes or adds beyond the filed cover; the rate manual prices each by its code. */
+function Extras({
+  name,
+  benefit,
+  editable,
+  onChange,
+}: {
+  name: string;
+  benefit: Extra;
+  editable: boolean;
+  onChange: (patch: Extra) => void;
+}) {
+  const removed = (benefit.waivedExclusions ?? []).join(', ');
+  const added = written(benefit.supplemental);
+  if (!editable)
+    return removed || added ? (
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <Fact term="Exclusions removed" value={removed || 'None'} />
+        <Fact term="Supplemental benefits" value={added || 'None'} />
+      </dl>
+    ) : null;
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      <label className="space-y-1 text-xs font-medium text-muted">
+        Exclusions removed (manual codes, comma separated)
+        <Input
+          aria-label={`${name}: exclusions removed`}
+          className="font-mono"
+          defaultValue={removed}
+          onBlur={(e) => {
+            const list = codes(e.target.value);
+            onChange({ waivedExclusions: list.length ? list : undefined });
+          }}
+        />
+      </label>
+      <label className="space-y-1 text-xs font-medium text-muted">
+        Supplemental benefits (code:amount, comma separated)
+        <Input
+          aria-label={`${name}: supplemental benefits`}
+          className="font-mono"
+          defaultValue={added}
+          onBlur={(e) => {
+            const list = supplements(e.target.value);
+            onChange({ supplemental: list.length ? list : undefined });
+          }}
+        />
+      </label>
     </div>
   );
 }

@@ -444,6 +444,13 @@ export async function buildQuote(
     )
   ).rows[0]!;
 
+  const syntheticInputs = (
+    await tx.query<{ inputs: string[] }>(
+      `SELECT rating.synthetic_inputs($1, $2::uuid[], $3, $4::date) AS inputs`,
+      [pv.id, [...manuals.values()].map((m) => m.id), req.state, purchaseDate],
+    )
+  ).rows[0]!.inputs;
+
   const perBenefit = new Map(rating.perBenefit.map((b) => [b.benefit, b.total]));
   const benefits: Quote['benefits'] = doc.benefits.map((b) => {
     const a = b.packaging === 'packaged' ? { available: true, reason: null } : availability(b.code);
@@ -552,6 +559,7 @@ export async function buildQuote(
       disclosure,
       bindable: notBindable.length === 0,
       notBindable,
+      syntheticInputs,
       evaluation,
     },
   };

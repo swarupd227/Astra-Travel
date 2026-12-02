@@ -19,7 +19,7 @@ SECRETS = ['database-url', 'database-owner-url', 'database-admin-password', 'dat
 # containers, and no model key or mail server (the model key is set in the app). The others follow the design.
 LEAN = {'dev'}
 LEAN_SECRETS = [s for s in SECRETS if s not in ('anthropic-api-key', 'smtp-url')] + [
-    'keycloak-db-password', 'keycloak-admin-password', 'staff-user-password', 'admin-user-password']
+    'keycloak-db-password', 'keycloak-admin-password', 'staff-user-password', 'admin-user-password', 'idp-admin-client-secret']
 
 
 def var(name):
@@ -50,6 +50,7 @@ for env, (prefix, sku, tier, gb, ha, geo, days, storage, share, lo, hi, logs, wa
         # No enterprise data platform to deliver to here, so the environment has a data lake of its own.
         "param dataPlatformUrl = readEnvironmentVariable('ASTRA_DATA_PLATFORM_URL', '')",
         'param createDataLake = true',
+        'param allowSyntheticContent = true',
         '',
     ] if lean else [
         "param dataPlatformUrl = readEnvironmentVariable('ASTRA_DATA_PLATFORM_URL', '')",

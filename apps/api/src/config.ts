@@ -32,6 +32,8 @@ const EnvSchema = z.object({
   DATA_PLATFORM_URL: z.url().optional(),
   /** Demonstration and sandbox only: allows illustrative manuals (estimated loadings), always labelled. */
   ALLOW_ILLUSTRATIVE_RATING: bool,
+  /** Lets content marked synthetic be loaded and sold from. Off unless an environment says it holds sample data. */
+  ALLOW_SYNTHETIC_CONTENT: bool,
   /** How long a quote stays open for bind (days). Assurant confirms the period. */
   /** Keycloak admin access for issuing sandbox credentials (a service-account client that can manage clients). Without it, issuing is refused and says so. */
   IDP_ADMIN_URL: z.url().optional(),

@@ -160,6 +160,8 @@ export const RateManualSchema = z.object({
   effectiveTo: date.nullable(),
   /** Illustrative manuals (estimated loadings) exist only outside production and can never be published. */
   illustrative: z.boolean(),
+  /** Stand-in content, not filed or supplied by the insurer: labelled wherever it is used. */
+  synthetic: z.boolean(),
   source: z.string(),
   document: ManualDocumentSchema,
   createdBy: z.string(),
@@ -182,6 +184,7 @@ export const CreateManualRequestSchema = z.object({
     .regex(/^[A-Z]{2,8}$/, 'For example TCAN'),
   effectiveFrom: date,
   illustrative: z.boolean().default(false),
+  synthetic: z.boolean().default(false),
   source: z.string().trim().min(3).max(500),
   document: ManualDocumentSchema,
 });

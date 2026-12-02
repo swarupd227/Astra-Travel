@@ -112,6 +112,20 @@ const CSV = [
 ].join('\n');
 
 describe('rate manuals and rating (E02)', () => {
+  it('refuses synthetic content where the environment does not hold sample data', async () => {
+    const res = await send('POST', '/v1/rate-manuals', loader, {
+      code: 'SYNTH-TCAN-DE-0001',
+      state: 'DE',
+      benefit: 'TCAN',
+      effectiveFrom: '2026-01-01',
+      source: 'Test fixture',
+      synthetic: true,
+      document: DOC,
+    });
+    expect(res.statusCode, res.body).toBe(403);
+    expect(res.json().detail ?? res.body).toContain('Synthetic content cannot be loaded here');
+  });
+
   it('rates only with published manuals, which need approval, a filing in effect and full parity', async () => {
     const m = await loadManual();
     expect(m).toMatchObject({ version: 1, status: 'draft' });

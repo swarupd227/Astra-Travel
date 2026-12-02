@@ -280,6 +280,31 @@ async function toPlan(tx: Tx, p: PlanRow): Promise<Plan> {
   };
 }
 
+/** Removed exclusions and supplemental benefits the plan sells that the manual has no price for. */
+async function unpricedExtras(
+  tx: Tx,
+  manualId: string,
+  benefits: PlanDocument['benefits'],
+): Promise<string[]> {
+  const waived = benefits.flatMap((b) => b.waivedExclusions ?? []);
+  const supplemental = benefits.flatMap((b) => b.supplemental ?? []).map((s) => s.code);
+  if (!waived.length && !supplemental.length) return [];
+  const doc = (
+    await tx.query<{ document: ManualDocument }>(
+      `SELECT document FROM rating.manuals WHERE id = $1`,
+      [manualId],
+    )
+  ).rows[0]!.document;
+  const removals = doc.tables.find((t) => t.id === doc.exclusionWaivers?.table);
+  const priced = new Set(removals?.rows.map((r) => String(r.keys[0])) ?? []);
+  return [
+    ...waived.filter((c) => !priced.has(c)).map((c) => `removal of exclusion ${c}`),
+    ...supplemental
+      .filter((c) => !doc.supplemental.some((x) => x.code === c))
+      .map((c) => `supplemental benefit ${c}`),
+  ];
+}
+
 interface ManualRow {
   id: string;
   code: string;
@@ -443,11 +468,28 @@ async function readiness(
     ...new Set(v.document.benefits.map((b) => b.ratingBenefit).filter((b): b is string => !!b)),
   ];
   const missing: string[] = [];
+  const unpriced: string[] = [];
   for (const b of rated) {
     const m = await publishedManual(tx, state, b, date);
-    if (m) links[b] = `${m.code} v${m.version}`;
-    else missing.push(b);
+    if (!m) {
+      missing.push(b);
+      continue;
+    }
+    links[b] = `${m.code} v${m.version}`;
+    unpriced.push(
+      ...(await unpricedExtras(
+        tx,
+        m.id,
+        v.document.benefits.filter((x) => x.ratingBenefit === b),
+      )),
+    );
   }
+  if (unpriced.length)
+    checks.push({
+      check: 'manuals',
+      passed: false,
+      detail: `The published manual does not price ${unpriced.join(', ')}.`,
+    });
   checks.push({
     check: 'manuals',
     passed: missing.length === 0,

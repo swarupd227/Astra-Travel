@@ -21,6 +21,7 @@ import { Badge, Card, CardHeader, Notice } from '@/components/ui/primitives';
 import { LocalTime } from '@/components/ui/time';
 import { PolicyDocuments } from '../../documents/policy-documents';
 import { PolicyPremium } from '../../billing/policy-premium';
+import { Extensions } from './extensions';
 import { ServiceButton } from './service-button';
 
 export const metadata = { title: 'Policy' };
@@ -68,7 +69,9 @@ const eventTitle = (h: PolicyEvent) =>
     ? 'Bound'
     : h.type === 'status_changed'
       ? `Status changed to ${String(h.data.to)}`
-      : 'Details changed';
+      : h.type === 'cover_extended'
+        ? 'Cover extended'
+        : 'Details changed';
 
 /** The trip as the record holds it: when the traveller goes and where. */
 function tripOf(trip: Record<string, unknown>) {
@@ -264,6 +267,7 @@ export default async function PolicyPage({
             </ul>
           </Card>
 
+          {canService ? <Extensions key={p.history.length} policyId={p.id} /> : null}
           {!asOfIso && me.permissions.includes('documents:read') ? (
             <PolicyDocuments
               policyId={p.id}

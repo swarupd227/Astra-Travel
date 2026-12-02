@@ -48,6 +48,7 @@ import { underwritingRoutes } from './routes/underwriting';
 import { proposalRoutes } from './routes/proposals';
 import { policyRoutes } from './routes/policies';
 import { documentRoutes } from './routes/documents';
+import { extensionRoutes } from './routes/extensions';
 import { servicingRoutes } from './routes/servicing';
 import type { CredentialIssuer } from './accounts/credentials';
 import { accountConfigRoutes } from './routes/account-config';
@@ -283,6 +284,7 @@ export async function buildApp(deps: AppDeps) {
   await app.register(policyRoutes, deps);
   await app.register(documentRoutes, deps);
   await app.register(servicingRoutes, deps);
+  await app.register(extensionRoutes, deps);
   await app.register(billingRoutes, deps);
   await app.register(accountConfigRoutes, deps);
   await app.register(channelRoutes, deps);

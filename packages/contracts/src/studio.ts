@@ -151,6 +151,8 @@ export const FormEditionSchema = z.object({
   sizeBytes: z.number().int(),
   pageCount: z.number().int(),
   textLength: z.number().int(),
+  /** Stand-in content, not filed or supplied by the insurer: labelled wherever it is used. */
+  synthetic: z.boolean(),
   createdBy: z.string(),
   createdAt: z.iso.datetime({ offset: true }),
   /** Per-state filing status for this edition. */
@@ -182,6 +184,10 @@ export const CreateFormEditionQuerySchema = z.object({
   kind: z.enum(FORM_KINDS),
   insurer: z.enum(INSURERS),
   fileName: z.string().trim().min(1).max(200),
+  synthetic: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export const BracketSpanSchema = z.object({

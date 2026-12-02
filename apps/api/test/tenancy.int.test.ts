@@ -406,6 +406,12 @@ const PROBES: Record<string, Probe[]> = {
   'GET /v1/accounts/:id/sandbox': [
     { method: 'GET', url: () => `/v1/accounts/${accountA}/sandbox` },
   ],
+  'GET /v1/accounts/:id/sandbox/tests': [
+    { method: 'GET', url: () => `/v1/accounts/${accountA}/sandbox/tests` },
+  ],
+  'GET /v1/card-programmes/:programmeId/migration': [
+    { method: 'GET', url: () => `/v1/card-programmes/${programmeA}/migration` },
+  ],
   'GET /v1/accounts/:id/channels': [
     { method: 'GET', url: () => `/v1/accounts/${accountA}/channels` },
   ],

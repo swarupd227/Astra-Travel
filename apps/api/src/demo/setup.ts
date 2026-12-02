@@ -71,6 +71,7 @@ async function referenceData(c: Client, log: Log): Promise<void> {
     const version = await c.call(PEOPLE.analyst, 'POST', `/v1/reference-data/${dataset}/versions`, {
       effectiveFrom: FROM,
       source: SYNTHETIC_SOURCE,
+      synthetic: true,
       entries,
     });
     await c.call(
@@ -126,6 +127,7 @@ async function sanctions(c: Client, log: Log): Promise<void> {
   if (lists.some((l) => l.status === 'approved')) return;
   const list = await c.call(PEOPLE.compliance, 'POST', '/v1/sanctions-lists', {
     source: 'SYNTHETIC sample list (invented names)',
+    synthetic: true,
     sdnCsv: SANCTIONED.sdn,
   });
   await c.call(PEOPLE.uw1, 'POST', `/v1/sanctions-lists/${list.id}/decision`, {
@@ -150,7 +152,7 @@ async function forms(c: Client, log: Log): Promise<{ edition: string; catalogue:
   const created = await c.call(
     PEOPLE.compliance,
     'POST',
-    '/v1/form-editions?formNumber=voy_sch_sample&edition=2026-04&title=Voyager%20schedule%20of%20benefits%20(synthetic%20sample)&kind=schedule&insurer=VSC&fileName=voyager-schedule-sample.txt',
+    '/v1/form-editions?formNumber=voy_sch_sample&edition=2026-04&title=Voyager%20schedule%20of%20benefits%20(synthetic%20sample)&kind=schedule&insurer=VSC&fileName=voyager-schedule-sample.txt&synthetic=true',
     Buffer.from(scheduleText()),
     { contentType: 'text/plain' },
   );
@@ -231,6 +233,7 @@ async function file(c: Client, item: Record<string, unknown>, states?: string[])
     await c.call(PEOPLE.compliance, 'POST', '/v1/filings', {
       states: states ?? SALE_STATES.map(([s]) => s),
       insurer: 'VSC',
+      synthetic: true,
       ...item,
     })
   ).items as Json[];
@@ -277,6 +280,7 @@ async function manuals(c: Client, log: Log): Promise<void> {
         benefit: benefit.rating!.code,
         effectiveFrom: FROM,
         source: SYNTHETIC_SOURCE,
+        synthetic: true,
         document: {
           baseLossCost: baseCost(benefit, factor),
           exposure: { kind: 'per_100_trip_cost', table: 'exposure' },

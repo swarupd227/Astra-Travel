@@ -140,6 +140,18 @@ export const PlanDocumentSchema = z.object({
           .default(null),
         /** The underwriting arrangement of this benefit; null until configured. */
         underwriter: z.enum(ARRANGEMENTS).nullable().default(null),
+        /** Exclusions this benefit removes, by the rate manual's codes; priced by its removal table. */
+        waivedExclusions: z.array(z.string().min(1).max(40)).max(40).optional(),
+        /** Supplemental benefits sold with this benefit, by the rate manual's codes, with the amount insured. */
+        supplemental: z
+          .array(
+            z.object({
+              code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
+              amount: z.string().regex(/^\d{1,9}(\.\d{1,2})?$/),
+            }),
+          )
+          .max(20)
+          .optional(),
       }),
     )
     .default([]),

@@ -125,6 +125,7 @@ export async function createTestApp(overrides: Partial<ApiConfig> = {}): Promise
     RATE_LIMIT_PER_MINUTE: 10_000,
     ALLOW_PRIVATE_WEBHOOK_TARGETS: false,
     ALLOW_ILLUSTRATIVE_RATING: false,
+    ALLOW_SYNTHETIC_CONTENT: false,
     QUOTE_VALID_DAYS: 30,
     FILE_STORE_DIR: mkdtempSync(join(tmpdir(), 'astra-files-')),
     CARD_FEED_MAX_BYTES: 64 * 1024 * 1024,

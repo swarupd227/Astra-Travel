@@ -35,6 +35,7 @@ import {
   writeAudit,
   type Tx,
 } from '@astra/platform';
+import { withSyntheticGate } from '../synthetic';
 import {
   benefitLimits,
   CoverageError,
@@ -232,7 +233,10 @@ export const policyRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =>
         if (acct.status === 'suspended' || acct.status === 'closed')
           throw preconditionFailed(`The account is ${acct.status}; it cannot sell cover.`);
         const req = normalise(b, todayUtc());
-        const built = await buildQuote(tx, request.ctx, req, validDays);
+        const built = withSyntheticGate(
+          deps.config,
+          await buildQuote(tx, request.ctx, req, validDays),
+        );
         const ids = await storeWorksheets(tx, request.ctx.principal.subject, built);
         const body = withWorksheetIds(built.body, ids);
         const row = (
@@ -391,7 +395,10 @@ export const policyRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =>
         if (q.expires_at.getTime() < Date.now())
           throw conflict('This quote has expired; make a new one.');
         const req: NormalisedQuoteRequest = { ...q.request, selection: request.body.selection };
-        const built = await buildQuote(tx, request.ctx, req, validDays, pinnedOf(q));
+        const built = withSyntheticGate(
+          deps.config,
+          await buildQuote(tx, request.ctx, req, validDays, pinnedOf(q)),
+        );
         const ids = await storeWorksheets(tx, request.ctx.principal.subject, built);
         const body = withWorksheetIds(built.body, ids);
         const row = (

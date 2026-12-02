@@ -10,12 +10,14 @@ export type Block =
 export interface DocModel {
   title: string;
   subtitle?: string | undefined;
+  /** A warning printed at the head of every page, for example that the document rests on synthetic content. */
+  notice?: string | undefined;
   blocks: Block[];
 }
 
 /** The plain text of a document: what the PDF says, in reading order. */
 export function toText(doc: DocModel): string {
-  const lines: string[] = [doc.title];
+  const lines: string[] = doc.notice ? [doc.notice, doc.title] : [doc.title];
   if (doc.subtitle) lines.push(doc.subtitle);
   for (const b of doc.blocks) {
     lines.push('');

@@ -34,6 +34,8 @@ param mailFrom string = ''
 param dataPlatformUrl string = ''
 @description('Create a Data Lake container in this environment to deliver to, where there is no enterprise data platform yet. Ignored when dataPlatformUrl is given.')
 param createDataLake bool = false
+@description('This environment holds sample data: content marked synthetic may be loaded and sold from. Never true where real cover is sold.')
+param allowSyntheticContent bool = false
 
 @allowed(['Basic', 'Standard', 'Premium'])
 param registrySku string = 'Standard'
@@ -63,7 +65,7 @@ param wafMode string
 @description('Password of the database administrator.')
 param databaseAdminPassword string
 @secure()
-@description('Secrets written to the key vault, by name (anthropic-api-key and smtp-url are optional; keycloak-db-password, keycloak-admin-password, staff-user-password and admin-user-password only with Keycloak): database-url, database-owner-url, database-admin-password, database-owner-password, database-app-password, secrets-kek, channel-signing-secret, agent-token-public-key, agent-token-private-key, anthropic-api-key, workbench-client-secret, workbench-session-secret, smtp-url, billing-signing-secret.')
+@description('Secrets written to the key vault, by name (anthropic-api-key and smtp-url are optional; keycloak-db-password, keycloak-admin-password, staff-user-password, admin-user-password and idp-admin-client-secret only with Keycloak): database-url, database-owner-url, database-admin-password, database-owner-password, database-app-password, secrets-kek, channel-signing-secret, agent-token-public-key, agent-token-private-key, anthropic-api-key, workbench-client-secret, workbench-session-secret, smtp-url, billing-signing-secret.')
 param secrets object
 
 var name = 'astra-${environmentName}'
@@ -228,6 +230,8 @@ module apps 'modules/apps.bicep' = if (deployApps) {
     apiPublicUrl: apiUrl
     workbenchPublicUrl: workbenchUrl
     mailFrom: mailFrom
+    allowSyntheticContent: allowSyntheticContent
+    idpAdminUrl: identityProvider == 'keycloak' ? keycloakUrl : ''
     dataPlatformUrl: !empty(dataPlatformUrl) ? dataPlatformUrl : createDataLake ? dataLake!.outputs.url : ''
     identityClientId: identity.properties.clientId
     tags: tags

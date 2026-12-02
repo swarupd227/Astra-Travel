@@ -30,6 +30,9 @@ param workbenchPublicUrl string
 param mailFrom string
 @description('The data platform container loads are delivered to; empty for none.')
 param dataPlatformUrl string
+param allowSyntheticContent bool
+@description('The identity provider the API may create sandbox clients in; empty where it may not.')
+param idpAdminUrl string
 @description('The client ID of the apps identity, which the worker writes to the data platform with.')
 param identityClientId string
 param tags object
@@ -38,7 +41,8 @@ var identity = { type: 'UserAssigned', userAssignedIdentities: { '${identityId}'
 var registries = [{ server: registryServer, identity: identityId }]
 var optionalSecrets = concat(
   hasAnthropicKey ? ['anthropic-api-key'] : [],
-  hasSmtp ? ['smtp-url'] : []
+  hasSmtp ? ['smtp-url'] : [],
+  empty(idpAdminUrl) ? [] : ['idp-admin-client-secret']
 )
 var secretFrom = map(
   concat([
@@ -60,6 +64,11 @@ var common = [
   { name: 'NODE_ENV', value: 'production' }
   { name: 'LOG_LEVEL', value: 'info' }
 ]
+var idpAdmin = empty(idpAdminUrl) ? [] : [
+  { name: 'IDP_ADMIN_URL', value: idpAdminUrl }
+  { name: 'IDP_ADMIN_CLIENT_ID', value: 'astra-credential-admin' }
+  { name: 'IDP_ADMIN_CLIENT_SECRET', secretRef: 'idp-admin-client-secret' }
+]
 var dataPlatform = empty(dataPlatformUrl) ? [] : [{ name: 'DATA_PLATFORM_URL', value: dataPlatformUrl }]
 func secretsNamed(all array, wanted array) array => filter(all, s => contains(wanted, s.name))
 
@@ -74,7 +83,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
     configuration: {
       activeRevisionsMode: 'Single'
       registries: registries
-      secrets: secretsNamed(secretFrom, ['database-url', 'secrets-kek', 'channel-signing-secret', 'agent-token-public-key'])
+      secrets: secretsNamed(secretFrom, concat(['database-url', 'secrets-kek', 'channel-signing-secret', 'agent-token-public-key'], empty(idpAdminUrl) ? [] : ['idp-admin-client-secret']))
       ingress: { external: true, targetPort: 4000, transport: 'auto', allowInsecure: false }
     }
     template: {
@@ -89,6 +98,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'DATABASE_URL', secretRef: 'database-url' }
             { name: 'SECRETS_KEK_ID', value: 'kv-1' }
             { name: 'SECRETS_KEK', secretRef: 'secrets-kek' }
+            { name: 'ALLOW_SYNTHETIC_CONTENT', value: allowSyntheticContent ? 'true' : 'false' }
             { name: 'CHANNEL_SIGNING_SECRET', secretRef: 'channel-signing-secret' }
             { name: 'AGENT_TOKEN_PUBLIC_KEY', secretRef: 'agent-token-public-key' }
             { name: 'OIDC_ISSUER', value: oidcIssuer }
@@ -97,7 +107,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'CORS_ORIGINS', value: workbenchPublicUrl }
             { name: 'PUBLIC_API_URL', value: apiPublicUrl }
             { name: 'FILE_STORE_DIR', value: '/data' }
-          ], dataPlatform)
+          ], dataPlatform, idpAdmin)
           probes: [
             { type: 'Liveness', httpGet: { path: '/health/live', port: 4000 }, periodSeconds: 15 }
             { type: 'Readiness', httpGet: { path: '/health/ready', port: 4000 }, periodSeconds: 10 }

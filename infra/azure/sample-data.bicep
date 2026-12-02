@@ -63,6 +63,7 @@ resource job 'Microsoft.App/jobs@2025-01-01' = {
           env: [
             { name: 'NODE_ENV', value: 'production' }
             { name: 'ASTRA_SAMPLE_DATA', value: 'load' }
+            { name: 'ALLOW_SYNTHETIC_CONTENT', value: 'true' }
             { name: 'DATABASE_URL', secretRef: 'database-url' }
             { name: 'SECRETS_KEK_ID', value: 'kv-1' }
             { name: 'SECRETS_KEK', secretRef: 'secrets-kek' }

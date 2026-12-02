@@ -29,6 +29,7 @@ import {
   type RequestContext,
   type Tx,
 } from '@astra/platform';
+import { assertSyntheticAllowed } from '../synthetic';
 import { approvalFor, keysInForce, type FilingRow } from '@astra/studio';
 import type { AppDeps } from '../app';
 import { commonErrors, idempotencyHeaders, idempotencyKey } from './shared';
@@ -49,6 +50,7 @@ export const toFiling = (r: FilingRow): Filing => ({
   effectiveFrom: r.effective_from,
   effectiveTo: r.effective_to,
   notes: r.notes,
+  synthetic: r.synthetic,
   createdBy: r.created_by,
   createdAt: r.created_at.toISOString(),
   updatedAt: r.updated_at.toISOString(),
@@ -193,6 +195,7 @@ export const filingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =>
     },
     async (request, reply) => {
       const body = request.body;
+      assertSyntheticAllowed(deps.config, body.synthetic);
       const result = await withTx(deps.pool, request.ctx, (tx) =>
         withIdempotency(
           tx,
@@ -235,8 +238,8 @@ export const filingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =>
             for (const state of states) {
               const row = (
                 await tx.query<FilingRow>(
-                  `INSERT INTO compliance.filings (state, insurer, item_type, item_id, item_reference, serff_tracking, notes, created_by)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+                  `INSERT INTO compliance.filings (state, insurer, item_type, item_id, item_reference, serff_tracking, notes, created_by, synthetic)
+                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
                   [
                     state,
                     body.insurer,
@@ -246,6 +249,7 @@ export const filingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =>
                     body.serffTracking ?? null,
                     body.notes ?? null,
                     request.ctx.principal.subject,
+                    body.synthetic,
                   ],
                 )
               ).rows[0]!;

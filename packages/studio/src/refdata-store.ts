@@ -26,6 +26,7 @@ export interface VersionRow {
   decided_by: string | null;
   decided_at: Date | null;
   decision_reason: string | null;
+  synthetic: boolean;
 }
 
 export const toVersion = (r: VersionRow): RefdataVersion => ({
@@ -39,6 +40,7 @@ export const toVersion = (r: VersionRow): RefdataVersion => ({
   notes: r.notes,
   entryCount: r.entry_count,
   sha256: r.sha256,
+  synthetic: r.synthetic,
   loadedBy: r.loaded_by,
   loadedAt: r.loaded_at.toISOString(),
   decidedBy: r.decided_by,
@@ -85,6 +87,7 @@ export async function latestApproved(tx: Tx, dataset: string): Promise<VersionRo
 }
 
 export interface LoadRequest {
+  synthetic?: boolean | undefined;
   effectiveFrom: string;
   source: string;
   notes?: string | undefined;
@@ -147,8 +150,8 @@ export async function loadVersion(
   );
   const row = (
     await tx.query<VersionRow>(
-      `INSERT INTO refdata.versions (dataset, version, effective_from, source, notes, entry_count, sha256, loaded_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      `INSERT INTO refdata.versions (dataset, version, effective_from, source, notes, entry_count, sha256, loaded_by, synthetic)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
       [
         dataset,
         next.rows[0]!.n,
@@ -158,6 +161,7 @@ export async function loadVersion(
         checked.entries.length,
         checked.sha256,
         ctx.principal.subject,
+        req.synthetic ?? false,
       ],
     )
   ).rows[0]!;

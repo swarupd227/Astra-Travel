@@ -42,6 +42,7 @@ for (const name of [
   'workbench-client-secret',
   'workbench-session-secret',
   'billing-signing-secret',
+  'idp-admin-client-secret',
   'keycloak-db-password',
   'keycloak-admin-password',
 ])

@@ -6,6 +6,7 @@ import { nameOf, peopleNames } from '@/lib/people';
 import { AccessDenied } from '@/components/access-denied';
 import { ErrorPanel, load } from '@/components/error-panel';
 import { Badge, Card, EmptyState, Notice, PageHeader } from '@/components/ui/primitives';
+import { Synthetic } from '@/components/synthetic';
 import { Table, TD, TH, THead, TR } from '@/components/ui/table';
 import { LocalTime } from '@/components/ui/time';
 import { LoadSanctionsDialog, SanctionsDecisionForm } from '../uw-forms';
@@ -70,7 +71,7 @@ export default async function SanctionsPage() {
               {items.map((l) => (
                 <TR key={l.id}>
                   <TD>
-                    {l.source}
+                    {l.source} <Synthetic when={l.synthetic} />
                     <span className="block font-mono text-xs text-muted">
                       {l.publishedOn ? `published ${l.publishedOn} · ` : ''}
                       {l.sha256.slice(0, 12)}

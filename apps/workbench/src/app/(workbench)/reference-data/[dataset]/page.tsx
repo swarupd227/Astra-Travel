@@ -19,6 +19,7 @@ import {
   Notice,
   PageHeader,
 } from '@/components/ui/primitives';
+import { Synthetic } from '@/components/synthetic';
 import { Table, TD, TH, THead, TR } from '@/components/ui/table';
 import { LocalTime } from '@/components/ui/time';
 import { LoadVersionDialog } from '../refdata-forms';
@@ -113,7 +114,8 @@ export default async function DatasetPage({ params }: { params: Promise<{ datase
                       className="font-medium text-fg hover:text-primary hover:underline"
                     >
                       Version {v.version}
-                    </Link>
+                    </Link>{' '}
+                    <Synthetic when={v.synthetic} />
                   </TD>
                   <TD>
                     <Badge

@@ -225,8 +225,8 @@ export function planToQuote(
               : b.ratingBenefit === 'TINT'
                 ? perilsFor('trip_interruption')
                 : [],
-          waivedExclusions: [],
-          supplemental: [],
+          waivedExclusions: b.waivedExclusions ?? [],
+          supplemental: b.supplemental ?? [],
           ...(b.ratingBenefit === 'CFAR' && cfarPct !== null
             ? {
                 cfar: {

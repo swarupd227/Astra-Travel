@@ -19,6 +19,7 @@ import { AccessDenied } from '@/components/access-denied';
 import { ErrorPanel, load } from '@/components/error-panel';
 import { buttonClass } from '@/components/ui/button';
 import { Badge, Card, EmptyState, Notice, PageHeader } from '@/components/ui/primitives';
+import { Synthetic } from '@/components/synthetic';
 import { Pager, Table, TD, TH, THead, TR, withQuery } from '@/components/ui/table';
 import { RecordFilingDialog } from './filing-forms';
 
@@ -177,7 +178,8 @@ export default async function FilingsPage({ searchParams }: { searchParams: Sear
                           className="font-medium text-fg hover:text-primary hover:underline"
                         >
                           {f.itemReference}
-                        </Link>
+                        </Link>{' '}
+                        <Synthetic when={f.synthetic} />
                         <div className="text-xs text-muted">
                           {FILING_ITEM_LABELS[f.itemType]} · {f.insurer}
                         </div>

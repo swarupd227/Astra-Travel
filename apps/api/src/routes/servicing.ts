@@ -284,6 +284,18 @@ export const servicingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps)
                 `The price has changed: it is now ${planned.preview.confirmAmount}, not ${confirmAmount}. Show the new price and confirm again.`,
               );
             const { policy, before, money } = planned;
+            // A change re-prices from the quote and would lose the extended dates, so only cancellation is open.
+            if (!planned.cancel) {
+              const extended = await tx.query(
+                `SELECT 1 FROM policies.policy_events WHERE policy_id = $1 AND type = 'cover_extended' LIMIT 1`,
+                [policy.id],
+              );
+              if (extended.rowCount)
+                throw new AppError(
+                  'precondition_failed',
+                  'Cover on this policy has been extended, so it can be cancelled but not changed.',
+                );
+            }
             let seq: number;
             if (planned.cancel) {
               seq = Number(

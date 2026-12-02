@@ -134,6 +134,8 @@ export const RefdataVersionSchema = z.object({
   notes: z.string().nullable(),
   entryCount: z.number().int(),
   sha256: z.string(),
+  /** Stand-in content, not filed or supplied by the insurer: labelled wherever it is used. */
+  synthetic: z.boolean(),
   loadedBy: z.string(),
   loadedAt: z.iso.datetime({ offset: true }),
   decidedBy: z.string().nullable(),
@@ -157,6 +159,7 @@ export type RefdataDatasetSummary = z.infer<typeof RefdataDatasetSummarySchema>;
 export const LoadRefdataRequestSchema = z.object({
   effectiveFrom: date,
   source: z.string().trim().min(3).max(500),
+  synthetic: z.boolean().default(false),
   notes: z.string().trim().max(1000).optional(),
   entries: z.array(z.record(z.string(), z.unknown())).min(1).max(100_000),
 });

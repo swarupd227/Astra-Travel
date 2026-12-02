@@ -23,12 +23,19 @@ workbench.redirectUris = ['${WORKBENCH_BASE_URL}/api/auth/callback'];
 workbench.webOrigins = ['${WORKBENCH_BASE_URL}'];
 workbench.attributes['post.logout.redirect.uris'] = '${WORKBENCH_BASE_URL}/signed-out';
 
+// The API issues sandbox credentials through a client of its own that may manage clients, and nothing else
+// (infra/azure/keycloak/credential-admin.mjs adds the same to a realm that already exists).
+const { credentialAdmin, credentialAdminUser } = await import('./credential-admin.mjs');
+realm.clients.push(credentialAdmin('${IDP_ADMIN_CLIENT_SECRET}'));
+
 // The synthetic staff users. The platform administrator has a password of their own.
 realm.users = realm.users.filter((u) => !u.serviceAccountClientId);
 for (const user of realm.users) {
   const variable = user.username === 'platform.admin' ? 'ADMIN_USER_PASSWORD' : 'STAFF_PASSWORD';
   user.credentials = [{ type: 'password', value: '${' + variable + '}', temporary: false }];
 }
+
+realm.users.push(credentialAdminUser);
 
 const text = `${JSON.stringify(realm, null, 2)}\n`;
 if (process.argv.includes('--check')) {

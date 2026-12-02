@@ -54,10 +54,29 @@ export interface StoreInput {
   replaces?: string | undefined;
 }
 
+/** Marks a policy's document where the policy rests on synthetic content (ADR 0029). */
+async function labelSynthetic(tx: Tx, policyId: string, model: DocModel): Promise<DocModel> {
+  const inputs = (
+    await tx.query<{ inputs: string[] }>(
+      `SELECT rating.synthetic_inputs(plan_version_id, NULL, state, purchased_on) AS inputs FROM policies.policies WHERE id = $1`,
+      [policyId],
+    )
+  ).rows[0]?.inputs;
+  return inputs?.length
+    ? {
+        ...model,
+        notice: `SYNTHETIC SAMPLE - not a filed document. Not insurance. Synthetic: ${inputs.join(', ')}.`,
+      }
+    : model;
+}
+
 /** Renders the document, keeps its PDF, records it and queues its deliveries. */
 export async function storeDocument(tx: Tx, files: FileStore, input: StoreInput): Promise<string> {
-  const text = toText(input.model);
-  const pdf = Buffer.from(await renderPdf(input.model));
+  const model = input.policyId
+    ? await labelSynthetic(tx, input.policyId, input.model)
+    : input.model;
+  const text = toText(model);
+  const pdf = Buffer.from(await renderPdf(model));
   const id = input.replaces ?? randomUUID();
   const stored = await files.put(`documents/${id}.pdf`, Readable.from(pdf), MAX_PDF_BYTES);
   if (input.replaces) {

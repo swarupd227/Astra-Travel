@@ -8,6 +8,7 @@ import { AccessDenied } from '@/components/access-denied';
 import { ErrorPanel, load } from '@/components/error-panel';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui/primitives';
+import { Synthetic } from '@/components/synthetic';
 import { Table, TD, TH, THead, TR } from '@/components/ui/table';
 import { LoadManualDialog } from '../rating-forms';
 
@@ -132,7 +133,8 @@ export default async function ManualsPage({
                             className="font-mono text-xs font-medium text-fg hover:text-primary hover:underline"
                           >
                             {m.code} v{m.version}
-                          </Link>
+                          </Link>{' '}
+                          <Synthetic when={m.synthetic} />
                           {m.illustrative ? (
                             <span className="ml-2">
                               <Badge tone="danger">Illustrative</Badge>

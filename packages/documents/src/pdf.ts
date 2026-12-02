@@ -137,5 +137,17 @@ export async function renderPdf(doc: DocModel): Promise<Uint8Array> {
     }
   };
   for (const b of doc.blocks) block(b);
+  // The notice goes in the top margin of every page, so no page can be passed on without it.
+  if (doc.notice) {
+    const text = pdfSafe(doc.notice, bold);
+    for (const p of pdf.getPages())
+      p.drawText(text, {
+        x: PAGE.margin,
+        y: PAGE.h - PAGE.margin / 2,
+        size: 8,
+        font: bold,
+        color: rgb(0.7, 0.05, 0.05),
+      });
+  }
   return pdf.save();
 }

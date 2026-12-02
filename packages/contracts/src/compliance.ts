@@ -39,6 +39,8 @@ export const FilingSchema = z.object({
   effectiveFrom: date.nullable(),
   effectiveTo: date.nullable(),
   notes: z.string().nullable(),
+  /** Stand-in content, not filed or supplied by the insurer: labelled wherever it is used. */
+  synthetic: z.boolean(),
   createdBy: z.string(),
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
@@ -71,6 +73,7 @@ export const CreateFilingRequestSchema = z
     itemReference: z.string().trim().min(2).max(200).optional(),
     serffTracking: SERFF.optional(),
     notes: z.string().trim().max(1000).optional(),
+    synthetic: z.boolean().default(false),
   })
   .refine((v) => v.itemType !== 'form_edition' || v.itemId, {
     message: 'Choose the form edition',

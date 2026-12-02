@@ -9,6 +9,7 @@ import { buttonClass } from '@/components/ui/button';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Input } from '@/components/ui/form';
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui/primitives';
+import { Synthetic } from '@/components/synthetic';
 import { Table, TD, TH, THead, TR, withQuery } from '@/components/ui/table';
 import { LoadEditionDialog } from './form-forms';
 
@@ -133,7 +134,8 @@ export default async function FormsPage({
                             className="font-medium text-fg hover:text-primary hover:underline"
                           >
                             {e.title}
-                          </Link>
+                          </Link>{' '}
+                          <Synthetic when={e.synthetic} />
                           <div className="font-mono text-xs break-all text-muted">
                             {e.formNumber}
                           </div>

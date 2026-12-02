@@ -22,6 +22,7 @@ import {
   Notice,
   PageHeader,
 } from '@/components/ui/primitives';
+import { Synthetic } from '@/components/synthetic';
 import { Table, TD, TH, THead, TR } from '@/components/ui/table';
 import { LocalTime } from '@/components/ui/time';
 import { RecordFilingDialog } from '../../compliance/filings/filing-forms';
@@ -108,7 +109,8 @@ export default async function EditionPage({
         title={e.title}
         description={
           <>
-            <span className="font-mono">{e.formNumber}</span>, edition {e.edition}
+            <span className="font-mono">{e.formNumber}</span>, edition {e.edition}{' '}
+            <Synthetic when={e.synthetic} />
           </>
         }
         actions={

@@ -42,6 +42,20 @@ export function project(events: PolicyEvent[], asOf?: string): ProjectedPolicy |
           `The history changes the policy from ${status} to ${to}, which is not allowed.`,
         );
       status = to;
+    } else if (e.type === 'cover_extended') {
+      const { benefits, term } = e.data as {
+        benefits: { code: string; to: { start: string; end: string } }[];
+        term: PolicySnapshot['term'];
+      };
+      const current: PolicySnapshot = record;
+      record = {
+        ...current,
+        term,
+        benefits: current.benefits.map((b) => {
+          const to = benefits.find((x) => x.code === b.code)?.to;
+          return to ? { ...b, coverageStart: to.start, coverageEnd: to.end } : b;
+        }),
+      };
     } else {
       record = merge(record, (e.data.patch ?? {}) as Record<string, unknown>);
     }

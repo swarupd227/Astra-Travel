@@ -30,6 +30,7 @@ import {
   writeAudit,
   type Tx,
 } from '@astra/platform';
+import { assertSyntheticAllowed } from '../synthetic';
 import { checkExpectation, checkRuleSet, evaluate, parseSdn } from '@astra/underwriting';
 import type { AppDeps } from '../app';
 import { commonErrors } from './shared';
@@ -798,12 +799,13 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
           entries: number;
           aliases: number;
           sha256: string;
+          synthetic: boolean;
           loaded_by: string;
           loaded_at: Date;
           decided_by: string | null;
           decided_at: Date | null;
         }>(
-          `SELECT id, source, published_on::text, status, entries, aliases, sha256, loaded_by, loaded_at, decided_by, decided_at FROM underwriting.sanctions_lists ORDER BY loaded_at DESC LIMIT 100`,
+          `SELECT id, source, published_on::text, status, entries, aliases, sha256, synthetic, loaded_by, loaded_at, decided_by, decided_at FROM underwriting.sanctions_lists ORDER BY loaded_at DESC LIMIT 100`,
         ),
       );
       return {
@@ -815,6 +817,7 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
           entries: r.entries,
           aliases: r.aliases,
           sha256: r.sha256,
+          synthetic: r.synthetic,
           loadedBy: r.loaded_by,
           loadedAt: r.loaded_at.toISOString(),
           decidedBy: r.decided_by,
@@ -838,12 +841,14 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
           publishedOn: z.iso.date().optional(),
           sdnCsv: z.string().min(10),
           altCsv: z.string().optional(),
+          synthetic: z.boolean().default(false),
         }),
         response: { 201: SanctionsListSchema, ...commonErrors },
       },
     },
     async (request, reply) => {
       const b = request.body;
+      assertSyntheticAllowed(deps.config, b.synthetic);
       const parsed = parseSdn(b.sdnCsv, b.altCsv);
       if (parsed.problems.length) {
         throw new AppError(
@@ -866,7 +871,7 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
         try {
           list = (
             await tx.query<{ id: string; loaded_at: Date }>(
-              `INSERT INTO underwriting.sanctions_lists (source, published_on, entries, aliases, sha256, loaded_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, loaded_at`,
+              `INSERT INTO underwriting.sanctions_lists (source, published_on, entries, aliases, sha256, loaded_by, synthetic) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, loaded_at`,
               [
                 b.source,
                 b.publishedOn ?? null,
@@ -874,6 +879,7 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
                 parsed.aliases,
                 hash,
                 request.ctx.principal.subject,
+                b.synthetic,
               ],
             )
           ).rows[0]!;
@@ -910,6 +916,7 @@ export const underwritingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, de
           entries: parsed.entries.length,
           aliases: parsed.aliases,
           sha256: hash,
+          synthetic: b.synthetic,
           loadedBy: request.ctx.principal.subject,
           loadedAt: list.loaded_at.toISOString(),
           decidedBy: null,

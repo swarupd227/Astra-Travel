@@ -31,6 +31,7 @@ import {
   writeAudit,
   type Tx,
 } from '@astra/platform';
+import { assertSyntheticAllowed } from '../synthetic';
 import {
   approvalFor,
   checkLocation,
@@ -50,6 +51,7 @@ const MAX_FORM_BYTES = 25 * 1024 * 1024;
 const CONTENT_TYPES = ['application/pdf', 'text/plain'] as const;
 
 interface EditionRow {
+  synthetic: boolean;
   id: string;
   form_number: string;
   edition: string;
@@ -92,7 +94,7 @@ interface VariableRow {
   notes: string | null;
 }
 
-const EDITION_COLUMNS = `id, form_number, edition, title, kind, insurer, file_name, content_type, storage_key, sha256,
+const EDITION_COLUMNS = `synthetic, id, form_number, edition, title, kind, insurer, file_name, content_type, storage_key, sha256,
   size_bytes, page_starts, char_length(text) AS text_length, created_by, created_at`;
 
 const editionParams = z.object({ editionId: z.uuid() });
@@ -145,6 +147,7 @@ async function toEdition(tx: Tx, r: EditionRow): Promise<FormEdition> {
     sizeBytes: Number(r.size_bytes),
     pageCount: r.page_starts.length,
     textLength: r.text_length,
+    synthetic: r.synthetic,
     createdBy: r.created_by,
     createdAt: r.created_at.toISOString(),
     filings: filings.map(toFiling),
@@ -266,6 +269,7 @@ export const formRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) => {
       if (!(CONTENT_TYPES as readonly string[]).includes(contentType)) {
         throw new AppError('validation_failed', 'Send the form as application/pdf or text/plain.');
       }
+      assertSyntheticAllowed(deps.config, q.synthetic);
       const key = `forms/${randomUUID()}`;
       let stored;
       try {
@@ -297,8 +301,8 @@ export const formRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) => {
           const row = (
             await tx.query<EditionRow>(
               `INSERT INTO studio.form_editions (form_number, edition, title, kind, insurer, file_name, content_type,
-                                                 storage_key, sha256, size_bytes, text, page_starts, created_by)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING ${EDITION_COLUMNS}`,
+                                                 storage_key, sha256, size_bytes, text, page_starts, created_by, synthetic)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING ${EDITION_COLUMNS}`,
               [
                 q.formNumber,
                 q.edition,
@@ -313,6 +317,7 @@ export const formRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) => {
                 extracted.text,
                 extracted.pageStarts,
                 request.ctx.principal.subject,
+                q.synthetic,
               ],
             )
           ).rows[0]!;

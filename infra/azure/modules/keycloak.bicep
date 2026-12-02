@@ -19,6 +19,7 @@ var secretNames = [
   'workbench-client-secret'
   'staff-user-password'
   'admin-user-password'
+  'idp-admin-client-secret'
 ]
 
 resource keycloak 'Microsoft.App/containerApps@2025-01-01' = {
@@ -57,6 +58,7 @@ resource keycloak 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'WORKBENCH_CLIENT_SECRET', secretRef: 'workbench-client-secret' }
             { name: 'STAFF_PASSWORD', secretRef: 'staff-user-password' }
             { name: 'ADMIN_USER_PASSWORD', secretRef: 'admin-user-password' }
+            { name: 'IDP_ADMIN_CLIENT_SECRET', secretRef: 'idp-admin-client-secret' }
           ]
           probes: [
             { type: 'Startup', httpGet: { path: '/health/started', port: 9000 }, initialDelaySeconds: 30, periodSeconds: 30, failureThreshold: 10 }

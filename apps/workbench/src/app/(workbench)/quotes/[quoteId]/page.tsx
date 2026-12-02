@@ -137,6 +137,14 @@ export default async function QuotePage({
         </div>
       </div>
 
+      {q.syntheticInputs?.length ? (
+        <div className="mb-6">
+          <Notice tone="warning" title="Priced on synthetic content">
+            Not a filed price. Synthetic: {q.syntheticInputs.join(', ')}.
+          </Notice>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <div className="min-w-0 space-y-6 xl:col-span-2">
           <Card aria-labelledby="benefits">

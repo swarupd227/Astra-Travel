@@ -27,6 +27,7 @@ import {
   writeAudit,
   type Tx,
 } from '@astra/platform';
+import { assertSyntheticAllowed } from '../synthetic';
 import {
   parseParityCsv,
   QuoteRatingError,
@@ -43,6 +44,7 @@ import { commonErrors } from './shared';
 /** Rate manual library, parity and rating (E02). Design: docs/adr/0006. */
 
 interface ManualRow {
+  synthetic: boolean;
   id: string;
   code: string;
   state: string;
@@ -73,6 +75,7 @@ const toManual = (r: ManualRow): RateManual => ({
   effectiveFrom: r.effective_from,
   effectiveTo: r.effective_to,
   illustrative: r.illustrative,
+  synthetic: r.synthetic,
   source: r.source,
   document: r.document,
   createdBy: r.created_by,
@@ -236,6 +239,7 @@ export const ratingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =>
           'Illustrative manuals (estimated loadings) are only allowed in demonstration and sandbox environments.',
         );
       }
+      assertSyntheticAllowed(deps.config, b.synthetic);
       const problems = checkDocument(b.document);
       if (problems.length)
         throw new AppError(
@@ -264,8 +268,8 @@ export const ratingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =>
         const sha256 = createHash('sha256').update(canonicalJson(b.document)).digest('hex');
         const r = (
           await tx.query<ManualRow>(
-            `INSERT INTO rating.manuals (code, state, benefit, version, effective_from, illustrative, source, document, sha256, created_by)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+            `INSERT INTO rating.manuals (code, state, benefit, version, effective_from, illustrative, source, document, sha256, created_by, synthetic)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
             [
               b.code,
               b.state,
@@ -277,6 +281,7 @@ export const ratingRoutes: FastifyPluginAsyncZod<AppDeps> = async (app, deps) =>
               JSON.stringify(b.document),
               sha256,
               request.ctx.principal.subject,
+              b.synthetic,
             ],
           )
         ).rows[0]!;

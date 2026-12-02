@@ -16,6 +16,7 @@ import {
   TRIP_DESTINATIONS,
   type SampleAccount,
 } from './content';
+import { syntheticCardExtract } from './card-extract';
 import { seeded, type Random } from './random';
 import { addDays, PEOPLE, today, type Log, type StatePlan } from './setup';
 
@@ -147,6 +148,21 @@ async function integrationTest(
   }
 }
 
+/** The account's sandbox, and its own system's integration tests there. */
+async function sandboxTests(
+  c: Client,
+  id: string,
+  account: SampleAccount,
+  sellsIn: string[],
+  plans: StatePlan[],
+): Promise<void> {
+  await c.call(PEOPLE.accounts, 'POST', `/v1/accounts/${id}/sandbox`, undefined, { allow: [409] });
+  const sandbox = await c.call(PEOPLE.accounts, 'GET', `/v1/accounts/${id}/sandbox`);
+  const state = sellsIn[0]!;
+  const plan = plans.find((p) => p.state === state && p.tier === 'essential')!;
+  await integrationTest(c, id, account, sandbox.accountId, state, plan.code);
+}
+
 /** The rest of the checklist, ending with the sandbox integration tests, and then going live. */
 async function goLive(
   c: Client,
@@ -159,11 +175,7 @@ async function goLive(
     notCollected: [],
     reason: 'The sample booking path collects every rating variable.',
   });
-  await c.call(PEOPLE.accounts, 'POST', `/v1/accounts/${id}/sandbox`, undefined, { allow: [409] });
-  const sandbox = await c.call(PEOPLE.accounts, 'GET', `/v1/accounts/${id}/sandbox`);
-  const state = sellsIn[0]!;
-  const plan = plans.find((p) => p.state === state && p.tier === 'essential')!;
-  await integrationTest(c, id, account, sandbox.accountId, state, plan.code);
+  await sandboxTests(c, id, account, sellsIn, plans);
   await c.call(PEOPLE.accounts, 'POST', `/v1/accounts/${id}/go-live`, {
     note: 'Checklist complete and the sandbox integration tests passed.',
   });
@@ -177,6 +189,8 @@ async function sellers(c: Client, log: Log, rnd: Random, plans: StatePlan[]): Pr
     const sellsIn = states.filter((_, i) => (i + index) % states.length < account.states);
     const existing = (await accountList(c)).find((a) => a.code === account.code);
     if (existing && existing.status === 'active') {
+      // An account that went live before the sandbox tests were required still has to pass them.
+      await sandboxTests(c, existing.id, account, sellsIn, plans);
       out.push({ ...account, id: existing.id, sellsIn });
       continue;
     }
@@ -394,6 +408,72 @@ async function cardProgrammes(c: Client, log: Log, rnd: Random, size: Size): Pro
         );
       }
     }
+  }
+}
+
+/**
+ * A programme being moved from another system (E21-F06-S01): declared and agreed, its synthetic history rehearsed
+ * twice in the issuer's sandbox and compared with that system's answers. It is left ready, not live.
+ */
+async function cardMigration(c: Client, log: Log): Promise<void> {
+  const issuer = ISSUERS[0]!;
+  const code = `${issuer.code.slice(0, 20)}-MIG-SMP`;
+  const programmes = (await c.call(PEOPLE.card, 'GET', '/v1/card-programmes')).items as Json[];
+  if (programmes.some((p) => p.code === code)) return;
+  const processor = new FeedProcessor(c.pool, c.files, createLogger('sample-feeds', 'fatal'));
+  const accountId = await register(c, issuer.code, issuer.name, issuer.kind);
+  const states = SALE_STATES.map(([s]) => s);
+  const product = 'STD';
+  const master = await c.call(PEOPLE.card, 'POST', '/v1/master-policies', {
+    accountId,
+    policyNumber: 'MP-SMP-MIG',
+    underwriter: 'VSC',
+    states,
+    effectiveFrom: '2025-01-01',
+  });
+  const programme = await c.call(PEOPLE.card, 'POST', '/v1/card-programmes', {
+    masterPolicyId: master.id,
+    code,
+    name: `${issuer.products[0]![1]}, moving from another system`,
+    cardProduct: issuer.products[0]![2],
+    states,
+    effectiveFrom: '2025-01-01',
+    paymentCondition: { rule: 'none' },
+    eligibilityRule: 'purchase_date',
+    maxRejectPercent: 5,
+  });
+  const base = `/v1/card-programmes/${programme.id}/migration`;
+  await c.call(PEOPLE.card, 'PUT', base, {
+    sourceSystem: 'SYNTHETIC current card system (sample)',
+    scope:
+      'Synthetic example: cardholder eligibility history moves. Past claims stay where they are.',
+  });
+  await c.call(PEOPLE.card, 'POST', `${base}/agreement`, {
+    agreedWith: 'Sample issuer and programme manager',
+    note: 'Sample agreement for the development environment.',
+  });
+  await c.call(PEOPLE.accounts, 'POST', `/v1/accounts/${accountId}/sandbox`, undefined, {
+    allow: [409],
+  });
+  const extract = syntheticCardExtract(code, product, 2000, 300);
+  for (const run of [1, 2]) {
+    const rehearsal = await c.call(PEOPLE.card, 'POST', `${base}/rehearsal-programmes`);
+    for (const [part, body] of [extract.full, extract.changes].entries()) {
+      const feed = await c.call(
+        PEOPLE.card,
+        'POST',
+        `/v1/card-programmes/${rehearsal.id}/feeds?mode=live&fileName=history-${part + 1}.txt`,
+        Buffer.from(body),
+        { contentType: 'application/octet-stream' },
+      );
+      await feedSettled(c, processor, rehearsal.id, feed.id);
+    }
+    const check = await c.call(PEOPLE.card, 'POST', `${base}/checks`, {
+      programmeId: rehearsal.id,
+      fileName: `sample-answers-${run}.csv`,
+      answers: extract.answers,
+    });
+    log(`card migration ${code}: rehearsal ${run} matched ${check.matched} of ${check.sampleSize}`);
   }
 }
 
@@ -683,6 +763,7 @@ export async function runBusiness(
   // Accounts still onboarding do not sell.
   const selling = all.slice(0, all.length - 2);
   await cardProgrammes(c, log, rnd, size);
+  await cardMigration(c, log);
   const sold = await sales(c, log, rnd, selling, plans, size);
   await servicing(c, log, rnd, sold, size);
   await referrals(c, log);

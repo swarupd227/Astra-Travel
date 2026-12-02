@@ -4,7 +4,8 @@
  * rates at 84.00 and 5000 at 100.00. The review period is 10 days from purchase, as the stack's plan sets it.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp, resetDatabase, type TestContext } from './helpers';
+import pg from 'pg';
+import { createTestApp, requireEnv, resetDatabase, type TestContext } from './helpers';
 import { addDays, publishedStack, send, today, type Stack } from './fixtures';
 
 let t: TestContext;
@@ -21,7 +22,13 @@ afterEach(() => t.setNow(null));
 const partner = () => st.tokens.partner;
 let n = 0;
 async function bindPolicy(
-  over: { firstName?: string; lastName?: string; dob?: string; cost?: string } = {},
+  over: {
+    firstName?: string;
+    lastName?: string;
+    dob?: string;
+    cost?: string;
+    selection?: string[];
+  } = {},
 ) {
   const first = over.firstName ?? `Sam${n}`;
   n++;
@@ -31,6 +38,7 @@ async function bindPolicy(
     '/v1/quotes',
     partner(),
     st.quoteBody({
+      ...(over.selection ? { selection: over.selection } : {}),
       travellers: [
         {
           firstName: first,
@@ -486,6 +494,79 @@ describe('corrections (E06-F03-S01)', () => {
     expect(pv.json()).toMatchObject({ allowed: true });
     // Ages 45 and 46 rate the same in this synthetic manual (every age factor is 1.0000).
     expect(pv.json().premium.delta).toBe('0.00');
+  });
+});
+
+/** Files a late return extension on the published plan version, as if the plan had been built with it. */
+async function fileLateReturn(policyId: string, days: number) {
+  const owner = new pg.Client({ connectionString: requireEnv('TEST_DATABASE_OWNER_URL') });
+  await owner.connect();
+  try {
+    await owner.query('BEGIN');
+    await owner.query(`SELECT set_config('app.account_ids', '*', true)`);
+    await owner.query('ALTER TABLE plans.plan_versions DISABLE TRIGGER USER');
+    const filed = await owner.query(
+      `UPDATE plans.plan_versions SET document = jsonb_set(document, '{settings}', document->'settings' || $2::jsonb)
+        WHERE id = (SELECT plan_version_id FROM policies.policies WHERE id = $1)`,
+      [
+        policyId,
+        JSON.stringify([
+          {
+            setting: 'extension_late_return',
+            variable: { source: 'schedule', key: 'late_return' },
+            value: days,
+          },
+        ]),
+      ],
+    );
+    expect(filed.rowCount).toBe(1);
+    await owner.query('ALTER TABLE plans.plan_versions ENABLE TRIGGER USER');
+    await owner.query('COMMIT');
+  } finally {
+    await owner.end();
+  }
+}
+
+describe('filed extensions of cover (E05-F03-S02)', () => {
+  it('extends cover within the filed limit, keeps it in verification and then only allows cancelling', async () => {
+    // Trip Delay is cover during travel; a late return does not extend cancellation cover.
+    const p = await bindPolicy({ selection: ['trip_delay'] });
+    const back = p.record.trip.returnDate;
+    const extend = (trigger: unknown) =>
+      send(
+        t,
+        'POST',
+        `/v1/policies/${p.id}/extensions`,
+        st.tokens.admin,
+        { trigger, reason: 'Airline cancelled the return flight' },
+        { 'idempotency-key': `ext-${Date.now()}-${n++}` },
+      );
+    const none = await extend({ kind: 'late_return' });
+    expect(none.statusCode, none.body).toBe(400);
+    expect(none.body).toContain('does not file');
+
+    await fileLateReturn(p.id, 7);
+    const done = await extend({ kind: 'late_return' });
+    expect(done.statusCode, done.body).toBe(200);
+    const end = `${addDays(back, 7)}T23:59`;
+    expect(done.json().record.term.end).toBe(end);
+    expect(done.json().history.at(-1)).toMatchObject({ type: 'cover_extended' });
+    const verified = await send(t, 'POST', '/v1/policy-verifications', st.tokens.admin, {
+      policyNumber: p.number,
+      on: addDays(back, 5),
+    });
+    expect(verified.json().inForce, verified.body).toBe(true);
+
+    const change = await apply(
+      p.id,
+      {
+        type: 'change_cost',
+        reason: 'Traveller added a tour',
+        costs: [{ travellerId: 'T1', costPerTraveller: '5000' }],
+      },
+      '16.00',
+    );
+    expect(change.statusCode, change.body).toBe(412);
   });
 });
 
