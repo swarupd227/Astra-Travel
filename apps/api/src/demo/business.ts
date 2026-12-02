@@ -66,7 +66,8 @@ async function integrationTest(
   const bought = today();
   const traveller = {
     firstName: 'Sandbox',
-    lastName: `Check ${account.code}`,
+    // A name of its own each run: an earlier run's test policy would otherwise refuse this one as duplicate cover.
+    lastName: `Check ${account.code} ${Date.now().toString(36)}`,
     dateOfBirth: '1984-04-12',
     costPerTraveller: '1800',
   };
