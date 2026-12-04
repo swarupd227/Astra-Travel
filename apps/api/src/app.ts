@@ -17,6 +17,8 @@ import {
   normaliseCorrelationId,
   platformMetrics,
   type FeatureFlags,
+  type FileStore,
+  type PeopleDirectory,
   type Logger,
   type Pool,
   type Principal,
@@ -34,6 +36,33 @@ import { eventRoutes } from './routes/events';
 import { auditRoutes } from './routes/audit';
 import { flagRoutes } from './routes/flags';
 import { agentRoutes } from './routes/agents';
+import { cardRoutes } from './routes/card';
+import { refdataRoutes } from './routes/refdata';
+import { filingRoutes } from './routes/filings';
+import { formRoutes } from './routes/forms';
+import { catalogueRoutes } from './routes/catalogue';
+import { peopleRoutes } from './routes/people';
+import { ratingRoutes } from './routes/rating';
+import { planRoutes } from './routes/plans';
+import { underwritingRoutes } from './routes/underwriting';
+import { proposalRoutes } from './routes/proposals';
+import { policyRoutes } from './routes/policies';
+import { documentRoutes } from './routes/documents';
+import { extensionRoutes } from './routes/extensions';
+import { servicingRoutes } from './routes/servicing';
+import type { CredentialIssuer } from './accounts/credentials';
+import { accountConfigRoutes } from './routes/account-config';
+import { channelRoutes } from './routes/channels';
+import { workbenchRoutes } from './routes/workbench';
+import { reportRoutes } from './routes/reports';
+import { dataRoutes } from './routes/data';
+import { serviceCloudRoutes } from './routes/service-cloud';
+import { cardMappingRoutes } from './routes/card-mapping';
+import { cardMigrationRoutes } from './routes/card-migration';
+import { launchRoutes } from './routes/launch';
+import { modelConnectionRoutes } from './routes/model-connection';
+import { INTERNAL_HEADER, INTERNAL_KEY } from './http/internal';
+import { billingRoutes } from './routes/billing';
 
 export interface AppDeps {
   config: ApiConfig;
@@ -42,6 +71,15 @@ export interface AppDeps {
   flags: FeatureFlags;
   secrets: SecretBox;
   logger: Logger;
+  files: FileStore;
+  /** The clock servicing reads; tests move it to reach the end of a review period. */
+  now?: () => Date;
+  /** Issues sandbox credentials through the identity provider; absent when it is not configured. */
+  credentials?: CredentialIssuer;
+  /** Where the model connection test sends its requests; tests give a stand-in. The model service otherwise. */
+  modelServiceUrl?: string;
+  /** Records display names of signed-in principals; optional so tests can leave it out. */
+  people?: PeopleDirectory;
 }
 
 export type App = Awaited<ReturnType<typeof buildApp>>;
@@ -108,10 +146,29 @@ export async function buildApp(deps: AppDeps) {
       },
     },
   });
+  // Browsers may call the API from the configured origins and, for the widget, from the origins each account lists.
+  const staticOrigins = new Set(
+    (deps.config.CORS_ORIGINS ?? '')
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  );
+  let widgetOrigins = { at: 0, set: new Set<string>() };
   await app.register(cors, {
-    origin: deps.config.CORS_ORIGINS
-      ? deps.config.CORS_ORIGINS.split(',').map((o) => o.trim())
-      : false,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, false);
+      if (staticOrigins.has(origin)) return callback(null, true);
+      if (Date.now() - widgetOrigins.at < 30_000)
+        return callback(null, widgetOrigins.set.has(origin));
+      deps.pool.query<{ origin: string }>('SELECT origin FROM channels.widget_origins()').then(
+        (r) => {
+          widgetOrigins = { at: Date.now(), set: new Set(r.rows.map((x) => x.origin)) };
+          callback(null, widgetOrigins.set.has(origin));
+        },
+        () => callback(null, false),
+      );
+    },
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     credentials: false,
     exposedHeaders: ['x-correlation-id', 'location', 'idempotent-replayed'],
   });
@@ -144,6 +201,7 @@ export async function buildApp(deps: AppDeps) {
     }
     request.ctx = { correlationId: String(request.id), principal };
     request.log = request.log.child({ actor: principal.subject });
+    await deps.people?.record(principal);
   });
 
   await app.register(rateLimit, {
@@ -152,7 +210,8 @@ export async function buildApp(deps: AppDeps) {
     max: deps.config.RATE_LIMIT_PER_MINUTE,
     timeWindow: '1 minute',
     keyGenerator: (req) => req.ctx?.principal.subject ?? req.ip,
-    allowList: (req) => req.url.startsWith('/health/'),
+    allowList: (req) =>
+      req.url.startsWith('/health/') || req.headers[INTERNAL_HEADER] === INTERNAL_KEY,
   });
 
   // Authorisation runs before body validation, so callers without access learn nothing about request shapes.
@@ -162,6 +221,13 @@ export async function buildApp(deps: AppDeps) {
     const principal = request.ctx.principal;
     if (config.tenancy === 'platform' && principal.accountScope.type !== 'all') {
       throw new AppError('forbidden', 'This operation is only available to Assurant staff.');
+    }
+    // A browser-held channel token is limited to its one quote.
+    if (
+      principal.quoteId &&
+      (request.params as { quoteId?: string } | undefined)?.quoteId !== principal.quoteId
+    ) {
+      throw new AppError('forbidden', 'This token is limited to one quote.');
     }
     if (config.permission && !hasPermission(principal, config.permission)) {
       throw new AppError('forbidden', `This action needs the ${config.permission} permission.`);
@@ -205,6 +271,31 @@ export async function buildApp(deps: AppDeps) {
   await app.register(auditRoutes, deps);
   await app.register(flagRoutes, deps);
   await app.register(agentRoutes, deps);
+  await app.register(cardRoutes, deps);
+  await app.register(refdataRoutes, deps);
+  await app.register(filingRoutes, deps);
+  await app.register(formRoutes, deps);
+  await app.register(catalogueRoutes, deps);
+  await app.register(peopleRoutes, deps);
+  await app.register(ratingRoutes, deps);
+  await app.register(planRoutes, deps);
+  await app.register(underwritingRoutes, deps);
+  await app.register(proposalRoutes, deps);
+  await app.register(policyRoutes, deps);
+  await app.register(documentRoutes, deps);
+  await app.register(servicingRoutes, deps);
+  await app.register(extensionRoutes, deps);
+  await app.register(billingRoutes, deps);
+  await app.register(accountConfigRoutes, deps);
+  await app.register(channelRoutes, deps);
+  await app.register(workbenchRoutes, deps);
+  await app.register(reportRoutes, deps);
+  await app.register(dataRoutes, deps);
+  await app.register(serviceCloudRoutes, deps);
+  await app.register(cardMappingRoutes, deps);
+  await app.register(cardMigrationRoutes, deps);
+  await app.register(launchRoutes, deps);
+  await app.register(modelConnectionRoutes, deps);
 
   return app;
 }

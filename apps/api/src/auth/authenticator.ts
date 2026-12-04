@@ -10,12 +10,18 @@ import {
   defaultGroupForRole,
   isRole,
   isStaffRole,
+  isSystemRole,
   permissionsFor,
   ROLES,
   type Role,
 } from '@astra/contracts';
 import { AppError, type Principal } from '@astra/platform';
 import { AGENT_TOKEN_ISSUER, type AgentTokenVerifier } from '@astra/agents/agent-token';
+import {
+  CHANNEL_TOKEN_ISSUER,
+  ChannelTokenError,
+  verifyChannelToken,
+} from '@astra/contracts/channel-token';
 import { ALL_PERMISSIONS, type Permission } from '@astra/contracts';
 
 /**
@@ -36,6 +42,8 @@ export interface AuthenticatorOptions {
   keys?: JWTVerifyGetKey;
   /** Verifies run tokens minted by the agent runtime. Agent tokens are refused without it. */
   agentVerifier?: AgentTokenVerifier;
+  /** Verifies the short signed tokens sales channels hold (docs/adr/0015). Channel tokens are refused without it. */
+  channelSecret?: string;
   /** Kill switch: an agent token is refused as soon as its agent is no longer active. */
   isAgentActive?: (agentId: string) => Promise<boolean>;
 }
@@ -84,6 +92,7 @@ export class Authenticator {
       throw new AppError('unauthenticated', 'Send an OAuth 2.0 bearer access token.');
 
     if (this.issuerOf(match[1]) === AGENT_TOKEN_ISSUER) return this.authenticateAgent(match[1]);
+    if (this.issuerOf(match[1]) === CHANNEL_TOKEN_ISSUER) return this.authenticateChannel(match[1]);
 
     let payload: Claims;
     try {
@@ -118,6 +127,34 @@ export class Authenticator {
     } catch {
       return undefined;
     }
+  }
+
+  /** Channel principals: one account, the permissions their scope allows, and for a browser one quote. */
+  private authenticateChannel(token: string): Principal {
+    if (!this.opts.channelSecret)
+      throw new AppError('unauthenticated', 'Channel tokens are not accepted here.');
+    let claims;
+    try {
+      claims = verifyChannelToken(this.opts.channelSecret, token);
+    } catch (err) {
+      throw new AppError(
+        'unauthenticated',
+        err instanceof ChannelTokenError ? err.message : 'The channel token is not valid.',
+      );
+    }
+    if (!UUID.test(claims.accountId))
+      throw new AppError('unauthenticated', 'The channel token is not valid.');
+    const known = new Set<string>(ALL_PERMISSIONS);
+    return {
+      kind: 'partner',
+      subject: `channel:${claims.scope}:${claims.sub}`,
+      name: `${claims.scope} channel`,
+      email: null,
+      roles: [],
+      permissions: claims.permissions.filter((p): p is Permission => known.has(p)),
+      accountScope: { type: 'accounts', accountIds: [claims.accountId.toLowerCase()] },
+      ...(claims.quoteId ? { quoteId: claims.quoteId } : {}),
+    };
   }
 
   /**
@@ -200,10 +237,15 @@ export class Authenticator {
         'Your account has no Astra Travel role. Ask an administrator.',
       );
     }
+    // Assurant systems (for example the claims application) hold only system roles.
+    const systemRoles = roles.filter((r) => isSystemRole(r));
+    if (systemRoles.length && systemRoles.length !== roles.length) {
+      throw new AppError('forbidden', 'A token cannot carry both system and person roles.');
+    }
     return {
-      kind: 'user',
+      kind: systemRoles.length ? 'system' : 'user',
       subject: payload.sub!,
-      name,
+      name: systemRoles.length && typeof payload.azp === 'string' ? payload.azp : name,
       email,
       roles,
       permissions: permissionsFor(roles),

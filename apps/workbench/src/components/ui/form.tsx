@@ -1,7 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Loader2 } from 'lucide-react';
 import { buttonClass } from './button';
@@ -51,6 +51,12 @@ export function Field({ label, hint, error, required, children }: FieldProps) {
   );
 }
 
+/**
+ * For a form whose answer is shown beside it (a check or a preview): React resets a form after its action,
+ * which would leave the fields saying something other than what was answered. Use as `onReset`.
+ */
+export const keepEntries = (e: FormEvent<HTMLFormElement>) => e.preventDefault();
+
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={clsx(control, 'h-10', className)} {...props} />;
 }
@@ -68,19 +74,26 @@ export function SubmitButton({
   variant = 'primary',
   pendingLabel,
   className,
+  disabled = false,
+  size = 'md',
+  'aria-label': ariaLabel,
 }: {
   children: ReactNode;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
   pendingLabel?: string;
   className?: string;
+  disabled?: boolean;
+  size?: 'sm' | 'md';
+  'aria-label'?: string;
 }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      disabled={pending}
-      aria-disabled={pending}
-      className={buttonClass(variant, 'md', className)}
+      disabled={pending || disabled}
+      aria-disabled={pending || disabled}
+      aria-label={ariaLabel}
+      className={buttonClass(variant, size, className)}
     >
       {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
       {pending ? (pendingLabel ?? 'Saving…') : children}
@@ -101,7 +114,7 @@ export function FormMessage({ state }: { state: ActionState }) {
     <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
       <p className="font-medium">{state.message}</p>
       {state.correlationId ? (
-        <p className="mt-0.5 text-xs opacity-80">Reference: {state.correlationId}</p>
+        <p className="mt-0.5 text-xs">Reference: {state.correlationId}</p>
       ) : null}
     </div>
   );

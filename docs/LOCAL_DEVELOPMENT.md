@@ -23,8 +23,9 @@ npm run dev:workbench    # http://localhost:3000
 ## Agents
 
 The worker registers the agents in this build (today AG-10 Operations Copilot) as **pending** versions.
-Claude credentials come from `ANTHROPIC_API_KEY` in your environment, never from `.env`. To release an
-agent locally, sign in as `ai.governance.lead`, open **AI agents > Agent registry**, then set the warrant
+The model API key is saved in the app (sign in as `platform.admin`, **Settings > AI model connection**,
+which also tests it); without a saved key the worker uses `ANTHROPIC_API_KEY` from your environment (never
+put it in `.env`). To release an agent locally, sign in as `ai.governance.lead`, open **AI agents > Agent registry**, then set the warrant
 (start from the one proposed in code), set a budget, evaluate the pending version and approve it. Any staff
 user can then ask questions under **AI agents > Copilot**. Evaluations and questions call the real model and
 cost a few cents.
@@ -56,6 +57,48 @@ curl -s -d grant_type=client_credentials -d client_id=astra-partner-a -d "client
 ```
 
 `astra-partner-a` is bound to *Sandbox Airline (synthetic)* and `astra-partner-b` to *Sandbox Bank (synthetic)*.
+`astra-billing` is the billing system's client (role `billing_system`, only for confirming premium record batches); it needs `BILLING_CLIENT_SECRET` in `.env` and a realm re-import. `astra-claims` is the claims system's client: it has only the `cover_verifier` role, for
+`POST /v1/cover-verifications`.
+
+Keycloak reads the realm file only when the realm is first created. After pulling a change that adds
+groups or clients (Increment 2 added `astra-cover-verifier` and `astra-claims`), add the new secrets to
+`.env` and push the additions into the running Keycloak:
+
+```bash
+node scripts/init-env.mjs --update
+```
+
+```bash
+node --env-file=.env scripts/keycloak-sync.mjs
+```
+
+## Reference data and forms
+
+Public reference data (US states and territories, ISO countries) is loaded as drafts; a second person approves them in the workbench (Reference data), as with any version:
+
+```bash
+node --env-file=.env --import tsx scripts/load-public-refdata.ts 2026-01-01
+```
+
+Filings are recorded by state, so approve the US states first. Form editions are loaded in Forms & schedules (PDF with a text layer, or plain text, up to 25 MB).
+
+## Card-linked cover
+
+Eligibility feed files are stored under `var/files` (`FILE_STORE_DIR`; the API and worker must share it)
+and processed by the worker. The file format is in
+[docs/integration/eligibility-feed-v1.md](integration/eligibility-feed-v1.md). Issuers upload with their
+client-credentials token:
+
+```bash
+curl -s -X POST -H "authorization: Bearer $TOKEN" -H "content-type: application/octet-stream" --data-binary @feed.txt "http://localhost:4000/v1/card-programmes/$PROGRAMME_ID/feeds?mode=test&fileName=feed.txt"
+```
+
+The workbench accepts uploads up to 100 MB. The feed load test (synthetic data, in its own account) runs
+against the local database; stop the worker first so it does not pick up the test feeds:
+
+```bash
+node --env-file=.env --import tsx scripts/card-feed-load.ts 1000000 100000
+```
 
 ## Tests
 

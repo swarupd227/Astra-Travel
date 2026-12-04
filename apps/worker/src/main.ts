@@ -9,6 +9,10 @@ const { loadConfig } = await import('./config');
 const { webhookSource } = await import('./webhooks');
 const { Loop } = await import('./loops');
 const { startAgentLoops } = await import('./agents');
+const { cardFeedLoop } = await import('./card-feeds');
+const { documentDeliveryLoop } = await import('./documents');
+const { billingSendLoop } = await import('./billing');
+const { licenceAlertLoop } = await import('./licences');
 
 const {
   CompositeRegistry,
@@ -16,10 +20,14 @@ const {
   createPool,
   dispatchDue,
   FeatureFlags,
+  LocalFileStore,
   purgeExpiredIdempotencyKeys,
   relayOutbox,
   sealAudit,
   SecretBox,
+  runDataLoad,
+  dataDestination,
+  deliverDataLoads,
   systemContext,
   withTx,
   platformMetrics,
@@ -121,8 +129,84 @@ async function listen() {
 }
 await listen();
 
-const agentLoops = await startAgentLoops(pool, config, logger);
-const loops = [relay, dispatch, sealer, housekeeping, ...agentLoops];
+const agentLoops = await startAgentLoops(pool, config, logger, SecretBox.fromEnv());
+const cardFeeds = cardFeedLoop(pool, config, logger);
+// A new feed is announced through the outbox, so the same notification wakes feed processing.
+listener.on('notification', () => cardFeeds.wake());
+const documentDelivery = documentDeliveryLoop(
+  pool,
+  new LocalFileStore(config.FILE_STORE_DIR),
+  config,
+  logger,
+);
+listener.on('notification', () => documentDelivery.wake());
+const billingSend = billingSendLoop(
+  pool,
+  new LocalFileStore(config.FILE_STORE_DIR),
+  config,
+  logger,
+);
+const licenceAlerts = licenceAlertLoop(pool, config, logger);
+const loadStore = new LocalFileStore(config.FILE_STORE_DIR);
+const dataLoad = new Loop(
+  'data-load',
+  config.DATA_LOAD_INTERVAL_MS,
+  async () => {
+    const r = await runDataLoad(pool, systemContext('data-load'), loadStore, {
+      trigger: 'schedule',
+    });
+    if (r) {
+      logger.info(
+        {
+          load: r.load.number,
+          items: r.load.items,
+          rejected: r.load.rejected,
+          maxLagSeconds: r.load.maxLagSeconds,
+        },
+        'Changes loaded for the data platform',
+      );
+      dataDelivery?.wake();
+    }
+    return r?.more ?? false;
+  },
+  logger,
+);
+const destination = config.DATA_PLATFORM_URL
+  ? dataDestination(config.DATA_PLATFORM_URL, { azureClientId: config.AZURE_CLIENT_ID })
+  : null;
+const dataDelivery = destination
+  ? new Loop(
+      'data-delivery',
+      config.DATA_LOAD_INTERVAL_MS,
+      async () => {
+        const r = await deliverDataLoads(
+          pool,
+          systemContext('data-delivery'),
+          loadStore,
+          destination,
+        );
+        if (r.delivered)
+          logger.info({ delivered: r.delivered }, 'Loads delivered to the data platform');
+        // A refused load is retried at the next interval; later loads wait behind it.
+        if (r.failed) logger.error(r.failed, 'A load could not be delivered to the data platform');
+        return r.more;
+      },
+      logger,
+    )
+  : null;
+const loops = [
+  relay,
+  dispatch,
+  sealer,
+  housekeeping,
+  cardFeeds,
+  documentDelivery,
+  billingSend,
+  licenceAlerts,
+  dataLoad,
+  ...(dataDelivery ? [dataDelivery] : []),
+  ...agentLoops,
+];
 for (const loop of loops) loop.start();
 
 const health = createServer((req, res) => {

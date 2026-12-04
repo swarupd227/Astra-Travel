@@ -14,3 +14,7 @@ export * from './metrics';
 export * from './outbound';
 export * from './net-guard';
 export * from './events/dispatcher';
+export * from './file-store';
+export * from './data-load';
+export * from './data-delivery';
+export * from './people';

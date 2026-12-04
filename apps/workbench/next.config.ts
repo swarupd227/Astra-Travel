@@ -27,11 +27,37 @@ const csp = [
   `form-action 'self' ${idpOrigin}`.trim(),
 ].join('; ');
 
+// Two places need more than the default: the staff widget preview loads the API's widget script and calls the API from
+// the browser, and the hosted journey shows partners' https logos.
+const apiOrigin = process.env.API_BASE_URL ? new URL(process.env.API_BASE_URL).origin : '';
+const widgetCsp = csp
+  .replace("script-src 'self'", `script-src 'self' ${apiOrigin}`)
+  .replace("connect-src 'self'", `connect-src 'self' ${apiOrigin}`)
+  .replace("img-src 'self' data:", "img-src 'self' data: https:");
+const journeyCsp = csp.replace("img-src 'self' data:", "img-src 'self' data: https:");
+
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ['@astra/contracts'],
+  transpilePackages: ['@astra/contracts', '@astra/plans'],
+  // The development console would otherwise print each server action's arguments, which can hold a secret
+  // (the model API key).
+  logging: { serverFunctions: false },
+  experimental: {
+    // The dev server's own disk cache is written inside the watched project, which can set it recompiling and
+    // reloading pages forever, so it is off in development.
+    turbopackFileSystemCacheForDev: false,
+    // Eligibility feed uploads from the workbench. Server actions buffer the file, so larger feeds go
+    // through the API directly (or SFTP in Azure); see docs/integration/eligibility-feed-v1.md.
+    serverActions: { bodySizeLimit: '100mb' },
+    proxyClientMaxBodySize: '100mb',
+  },
+  // Policy search moved onto the Policies page. Forwarding here answers at once, keeping any ?q=;
+  // a redirect from a page would only happen after its loading outline had been sent.
+  async redirects() {
+    return [{ source: '/search', destination: '/policies', permanent: false }];
+  },
   async headers() {
     return [
       {
@@ -46,6 +72,11 @@ const config: NextConfig = {
             : [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]),
         ],
       },
+      {
+        source: '/quotes/:quoteId/widget',
+        headers: [{ key: 'Content-Security-Policy', value: widgetCsp }],
+      },
+      { source: '/j/:path*', headers: [{ key: 'Content-Security-Policy', value: journeyCsp }] },
     ];
   },
 };
