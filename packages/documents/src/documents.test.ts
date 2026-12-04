@@ -5,6 +5,7 @@ import { assemble, type AssemblyVariable, type ResolvedValue } from './assemble'
 import {
   changeNotice,
   cancellationNotice,
+  describeChanges,
   diffRecords,
   purchaseConfirmation,
   guideToBenefits,
@@ -300,8 +301,41 @@ describe('documents the platform writes (E09-F01-S02, E09-F01-S03)', () => {
       }),
     );
     expect(text).toContain('Return date | 2026-12-24 | 2026-12-28');
-    expect(text).toContain('Total premium | 126.00 | 135.00');
+    expect(text).toContain('Total premium | $126.00 | $135.00');
     expect(text).toContain('Reason: The trip was extended');
+  });
+
+  it('ignores key order and states changes in the words of the policy', () => {
+    const before = snapshot();
+    const reordered = snapshot({
+      premium: {
+        ...before.premium,
+        perBenefit: [...before.premium.perBenefit]
+          .reverse()
+          .map(({ benefit, total }) => ({ total, benefit })),
+      },
+    });
+    expect(diffRecords(before, reordered)).toEqual([]);
+    const after = snapshot({
+      term: { ...before.term, end: '2026-12-28T23:59' },
+      benefits: [before.benefits[0]!],
+      waiver: {
+        applies: before.waiver.applies,
+        conditions: [{ code: 'x', passed: false, detail: 'Reworded' }],
+      },
+    });
+    const rows = describeChanges(before, after);
+    expect(rows).toContainEqual({
+      what: 'Cover ends',
+      before: before.term.end.replace('T', ' '),
+      after: '2026-12-28 23:59',
+    });
+    expect(rows).toContainEqual({
+      what: before.benefits[1]!.name,
+      before: 'Included',
+      after: 'Not included',
+    });
+    expect(rows.flatMap((r) => Object.values(r)).join(' ')).not.toMatch(/waiver|\{|coverage/i);
   });
 
   it('says plainly when nothing changed, and writes cancellation notices', () => {

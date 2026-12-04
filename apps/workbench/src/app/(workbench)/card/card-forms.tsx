@@ -9,7 +9,15 @@ import {
 } from '@astra/contracts';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Field, FormMessage, Input, Select, SubmitButton, Textarea } from '@/components/ui/form';
+import {
+  Field,
+  FormMessage,
+  Input,
+  Select,
+  SubmitButton,
+  Textarea,
+  keepEntries,
+} from '@/components/ui/form';
 import { Badge, DescriptionList } from '@/components/ui/primitives';
 import { idle, previous } from '@/lib/actions';
 import { paymentConditionLabel, sentenceCase } from '@/lib/format';
@@ -707,6 +715,7 @@ export function EligibilityCheckForm({ programmeId }: { programmeId: string }) {
     <div className="space-y-4 p-5">
       <form
         action={action}
+        onReset={keepEntries}
         className="grid gap-4 sm:grid-cols-[1fr_auto_auto] sm:items-end"
         aria-label="Check eligibility"
       >
@@ -764,7 +773,12 @@ export function CoverCheckForm({ programmes }: { programmes: { code: string; nam
   const result = state.status === 'success' ? state.result : undefined;
   return (
     <div className="grid gap-6 lg:grid-cols-5">
-      <form action={action} className="space-y-4 lg:col-span-2" aria-label="Verify cover">
+      <form
+        action={action}
+        onReset={keepEntries}
+        className="space-y-4 lg:col-span-2"
+        aria-label="Verify cover"
+      >
         <Field label="Programme" required error={errors.programmeCode}>
           {(f) => (
             <Select

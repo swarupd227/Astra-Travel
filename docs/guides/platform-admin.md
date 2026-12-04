@@ -22,43 +22,40 @@ Events & deliveries, Audit trail verification, and the data platform loads throu
 
 | Menu | Screen | What it is for |
 |---|---|---|
-| Overview | Home | Your workspace and items that need attention. |
-| Overview | Work queue | Referrals, agent work and failed deliveries waiting for a person, with timers and owners. |
-| Overview | Find a policy | Search by policy number, traveller, account or trip. |
-| Partners | Accounts | Travel sellers, card issuers and banks that sell or provide cover. |
-| Partners | Webhooks | Signed event notifications sent to partner systems. |
-| Product & compliance | Forms & schedules | Filed forms and schedules, editions and their variable maps. |
-| Product & compliance | Plans | Base, state and account plans: build, approve, test and publish. |
-| Product & compliance | Licences | Retailer registrations and producer licences by state, with expiry alerts. |
-| Product & compliance | Launch readiness | What each state still needs before it can be sold, and the go-live sign-offs. |
-| Product & compliance | Statutory data | Premium and policy data by state, entity and benefit, reconciled to the premium records. |
-| Product & compliance | Filing register | What is filed and approved, by state, with effective dates. |
-| Product & compliance | Reference data | States, countries, regions, segments, prohibited destinations and tax tables, versioned. |
-| Policies | Quotes | Priced and decided offers, with the versions they were made with. |
-| Policies | Policies | One record per policy, with history and the record as it was at any date. |
-| Policies | Agent changes | A weekly random sample of the changes the servicing agent made, to review. |
-| Reports | Account reports | Sales, premium, take-up, cancellations and refunds by account, segment, state and benefit. |
-| Billing | Premium records | A record for every bind, change and cancellation, with commission, tax and entity split. |
-| Billing | Billing batches | Batches sent to the billing system, their control totals and confirmations. |
-| Billing | Commission and programme rules | How each account’s commission and each card programme’s premium is calculated. |
-| Documents | Document templates | Schedules and policies assembled from filed forms, checked and released by a second person. |
-| Documents | Failed documents | Documents that could not be produced and emails that could not be delivered. |
-| Underwriting | Eligibility check | Run a case through limits, sanctions screening, duplicate cover, referral rules, the waiver and CFAR. |
-| Underwriting | Rule sets | Plan limits and referral rules per plan, with test cases and publishing. |
+| Quotes & servicing | Quotes | Priced and decided offers. |
+| Quotes & servicing | Agent changes | A weekly sample of the changes the servicing agent made, to review. |
+| Quotes & servicing | Failed documents | Documents that could not be produced and emails that were not delivered. |
 | Underwriting | Referrals | Cases referred to an underwriter and sanctions holds to review. |
-| Underwriting | Sanctions lists | The OFAC list used to screen travellers, with approval. |
-| Rating | Rate manuals | Filed manuals, their tables and formula, parity and publication. |
-| Rating | Rating calculator | Rate a trip and see the full worksheet. |
-| Card-linked cover | Card programmes | Issuer programmes, eligibility feeds and the eligibility ledger. |
-| Card-linked cover | Master policies | Group policies issued to card issuers and banks. |
-| Card-linked cover | Cover check | Was a cardholder covered for a trip? The answer claims staff use. |
-| Operations | Events & deliveries | Business events, delivery status and the dead-letter queue. |
-| AI agents | Copilot | Ask the Operations Copilot about accounts, events and the audit trail. |
-| AI agents | Agent registry | Agents, their warrants, budgets, evaluations and kill switch. |
-| AI agents | Agent reviews | Work that agents routed to people. |
-| Settings | AI model connection | Set and test the key the AI agents use to call the model. |
-| Governance | Audit trail | Tamper-evident record of every change and approval. |
-| Governance | Feature flags | Release switches, globally or per account. |
+| Underwriting | Eligibility check | Check a case against limits, sanctions, duplicate cover and referral rules. |
+| Underwriting | Rule sets | Plan limits and referral rules, with test cases and publishing. |
+| Underwriting | Sanctions lists | The OFAC list used to screen travellers. |
+| Products & rating | Plans | Build, approve, test and publish base, state and account plans. |
+| Products & rating | Forms & schedules | Filed forms and schedules, their editions and variable maps. |
+| Products & rating | Document templates | Schedules and policies assembled from filed forms. |
+| Products & rating | Rate manuals | Filed manuals, their tables and formula. |
+| Products & rating | Rating calculator | Rate a trip and see the full worksheet. |
+| Products & rating | Reference data | States, countries, regions, segments, destinations and tax tables. |
+| Partners | Accounts | Travel sellers, card issuers and banks that sell or provide cover. |
+| Partners | Booking files | Send a file of bookings and download its result. |
+| Partners | Webhooks | Signed event notifications sent to partner systems. |
+| Card cover | Card programmes | Issuer programmes and their eligibility feeds. |
+| Card cover | Master policies | Group policies issued to card issuers and banks. |
+| Card cover | Cover check | Was a cardholder covered for a trip? |
+| Billing & reports | Premium records | A record for every purchase, change and cancellation. |
+| Billing & reports | Billing batches | Batches sent to the billing system and their confirmations. |
+| Billing & reports | Commission and programme rules | How commission and card programme premium are calculated. |
+| Billing & reports | Account reports | Sales, premium, take-up, cancellations and refunds. |
+| Billing & reports | Statutory data | Premium and policy data by state, entity and benefit. |
+| Compliance | Filing register | What is filed and approved in each state. |
+| Compliance | Licences | Retailer registrations and producer licences, with expiry alerts. |
+| Compliance | Launch readiness | What each state needs before it can be sold. |
+| Compliance | Audit trail | Tamper-evident record of every change and approval. |
+| AI agents | Copilot | Ask about accounts, events and the audit trail. |
+| AI agents | Agent registry | What each agent may do, its budget, tests and stop switch. |
+| AI agents | Agent reviews | Work that agents passed to people. |
+| Operations & settings | Events & deliveries | Business events and whether partners received them. |
+| Operations & settings | Feature flags | Release switches, globally or per account. |
+| Operations & settings | AI model connection | The key the AI agents use to call the model. |
 
 ## What your role may do
 

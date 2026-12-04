@@ -147,7 +147,7 @@ describe('trip cost change (E06-F02-S02)', () => {
     expect(replay.headers['idempotent-replayed']).toBe('true');
     // The change notice says what changed.
     const notice = (await docs(p.id)).find((d) => d.kind === 'change_notice')!;
-    expect(await textOf(notice.id)).toContain('Total premium | 84.00 | 100.00');
+    expect(await textOf(notice.id)).toContain('Total premium | $84.00 | $100.00');
     expect(done.json().noticeDocumentId).toBe(notice.id);
   });
 

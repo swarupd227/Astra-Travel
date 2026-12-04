@@ -8,7 +8,7 @@ import { paragraphs, type Block, type DocModel } from './model';
  * not from here. Design: docs/adr/0011.
  */
 
-export const BUILDER_VERSION = '2026-11-25.1';
+export const BUILDER_VERSION = '2026-12-03.1';
 
 const when = (s: string) => s.replace('T', ' ');
 const money = (s: string) =>
@@ -149,14 +149,38 @@ export interface Change {
   after: string;
 }
 
-const show = (v: unknown): string =>
-  v === undefined || v === null ? 'not set' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+/** Equal however the keys are ordered: a stored record and a freshly built one order them differently. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) =>
+    x && typeof x === 'object' && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : x,
+  );
 
-/** What differs between two records of a policy, as plain statements; benefits are matched by code, travellers by id. */
+const show = (v: unknown): string =>
+  v === undefined || v === null ? 'not set' : typeof v === 'object' ? canonical(v) : String(v);
+
+const keyed = <T>(xs: T[], key: keyof T) => Object.fromEntries(xs.map((x) => [String(x[key]), x]));
+
+/** A record with its lists turned into maps, so that entries are matched by what they are, not by position. */
+const matchable = ({ benefits, travellers, premium, ...rest }: PolicySnapshot) => ({
+  rest: {
+    ...rest,
+    premium: {
+      ...premium,
+      perBenefit: keyed(premium.perBenefit, 'benefit'),
+      perTraveller: keyed(premium.perTraveller, 'travellerId'),
+    },
+  },
+  benefits: keyed(benefits, 'code'),
+  travellers: keyed(travellers, 'id'),
+});
+
+/** What differs between two records of a policy, field by field; benefits are matched by code, travellers by id. */
 export function diffRecords(before: PolicySnapshot, after: PolicySnapshot): Change[] {
   const out: Change[] = [];
   const walk = (path: string, a: unknown, b: unknown) => {
-    if (JSON.stringify(a) === JSON.stringify(b)) return;
+    if (canonical(a) === canonical(b)) return;
     if (
       a &&
       b &&
@@ -175,13 +199,11 @@ export function diffRecords(before: PolicySnapshot, after: PolicySnapshot): Chan
     }
     out.push({ path, before: show(a), after: show(b) });
   };
-  const keyed = <T extends { [k: string]: unknown }>(xs: T[], key: string) =>
-    Object.fromEntries(xs.map((x) => [String(x[key]), x]));
-  const { benefits: ba, travellers: ta, ...restA } = before;
-  const { benefits: bb, travellers: tb, ...restB } = after;
-  walk('', restA, restB);
-  walk('benefits', keyed(ba, 'code'), keyed(bb, 'code'));
-  walk('travellers', keyed(ta, 'id'), keyed(tb, 'id'));
+  const a = matchable(before);
+  const b = matchable(after);
+  walk('', a.rest, b.rest);
+  walk('benefits', a.benefits, b.benefits);
+  walk('travellers', a.travellers, b.travellers);
   return out.filter((c) => !['purchasedOn'].includes(c.path));
 }
 
@@ -189,31 +211,101 @@ const LABELS: Record<string, string> = {
   'trip.departureDate': 'Departure date',
   'trip.returnDate': 'Return date',
   'trip.supplier': 'Supplier',
+  'trip.destinations': 'Destinations',
+  'trip.initialDepositDate': 'Initial deposit date',
+  'trip.finalPaymentDate': 'Final payment date',
   'premium.total': 'Total premium',
   'term.start': 'Cover starts',
   'term.end': 'Cover ends',
   reviewPeriodEndsAt: 'Review period ends',
+  'waiver.applies': 'Pre-existing condition waiver applies',
+  'cfar.offered': 'Cancel for any reason offered',
+  'cfar.noticePeriod': 'Cancel for any reason notice period',
 };
-const labelFor = (path: string) =>
-  LABELS[path] ??
-  path
-    .replace(
-      /^benefits\.([^.]+)\.(.*)$/,
-      (_m, code: string, rest: string) => `${code.replace(/_/g, ' ')}: ${rest}`,
-    )
-    .replace(
-      /^travellers\.([^.]+)\.(.*)$/,
-      (_m, id: string, rest: string) => `Traveller ${id}: ${rest}`,
-    )
+const FIELDS: Record<string, string> = {
+  coverageStart: 'cover starts',
+  coverageEnd: 'cover ends',
+  premium: 'premium',
+  limits: 'limit',
+  packaging: 'packaging',
+  underwriter: 'insurer',
+  name: 'name',
+  firstName: 'first name',
+  lastName: 'last name',
+  dateOfBirth: 'date of birth',
+  age: 'age',
+  costPerTraveller: 'insured trip cost',
+};
+const words = (s: string) =>
+  s
     .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/\./g, ' › ');
+    .replace(/[._]/g, ' ')
+    .toLowerCase();
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Detail the record keeps for the audit trail, which repeats or explains what is listed already. */
+const INTERNAL = /^(waiver\.conditions|premium\.(basis|kind|perBenefit))(\.|$)/;
+
+/** What differs, in the words of the policy: for the preview of a change and the notice that follows it. */
+export function describeChanges(before: PolicySnapshot, after: PolicySnapshot) {
+  const benefitName = (code: string) =>
+    [...after.benefits, ...before.benefits].find((x) => x.code === code)?.name ??
+    sentence(words(code));
+  const travellerName = (id: string) => {
+    const t = [...after.travellers, ...before.travellers].find((x) => x.id === id);
+    return t ? `${t.firstName} ${t.lastName}` : `Traveller ${id}`;
+  };
+  const label = (path: string): string => {
+    const [head, key, ...rest] = path.split('.');
+    const tail = rest.join('.');
+    if (head === 'benefits')
+      return tail ? `${benefitName(key!)}: ${FIELDS[rest[0]!] ?? words(tail)}` : benefitName(key!);
+    if (head === 'travellers')
+      return tail
+        ? `${travellerName(key!)}: ${FIELDS[tail] ?? words(tail)}`
+        : `Traveller ${travellerName(key!)}`;
+    if (head === 'premium' && key === 'perTraveller') return `${travellerName(rest[0]!)}: premium`;
+    return LABELS[path] ?? sentence(words(path));
+  };
+  const value = (path: string, v: string): string => {
+    if (v === 'not set') return 'Not set';
+    if (v === 'true') return 'Yes';
+    if (v === 'false') return 'No';
+    if (/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v)) return when(v);
+    if (/(premium|total|costPerTraveller)$|^premium\.per/.test(path) && /^-?\d+(\.\d+)?$/.test(v))
+      return money(v);
+    if (!/^[[{]/.test(v)) return v;
+    const o = JSON.parse(v) as unknown;
+    if (path === 'trip.destinations') return destinations({ destinations: o });
+    if (/^benefits\.[^.]+$/.test(path)) return 'Included';
+    if (/^travellers\.[^.]+$/.test(path)) return 'Insured';
+    if (/^premium\.per[^.]+\.[^.]+$/.test(path)) return money((o as { total: string }).total);
+    return Object.entries(o as Record<string, unknown>)
+      .map(([k, x]) => `${words(k)} ${String(x)}`)
+      .join(', ');
+  };
+  const missing = (path: string) =>
+    /^benefits\.|^premium\.perBenefit\./.test(path)
+      ? 'Not included'
+      : /^travellers\.|^premium\.perTraveller\./.test(path)
+        ? 'Not insured'
+        : 'Not set';
+  const side = (path: string, v: string) => (v === 'not set' ? missing(path) : value(path, v));
+  return diffRecords(before, after)
+    .filter((c) => !INTERNAL.test(c.path))
+    .map((c) => ({
+      what: label(c.path),
+      before: side(c.path, c.before),
+      after: side(c.path, c.after),
+    }));
+}
 
 export function changeNotice(
   before: PolicySnapshot,
   after: PolicySnapshot,
   event: Pick<PolicyEvent, 'occurredAt' | 'actorName' | 'actor' | 'reason'>,
 ): DocModel {
-  const changes = diffRecords(before, after);
+  const changes = describeChanges(before, after);
   const blocks: Block[] = [
     {
       kind: 'pairs',
@@ -229,7 +321,7 @@ export function changeNotice(
       ? {
           kind: 'table',
           head: ['What', 'Before', 'Now'],
-          rows: changes.map((c) => [labelFor(c.path), c.before, c.after]),
+          rows: changes.map((c) => [c.what, c.before, c.after]),
         }
       : { kind: 'paragraph', text: 'Nothing on the policy record changed.' },
     {

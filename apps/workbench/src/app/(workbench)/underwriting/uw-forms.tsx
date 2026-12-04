@@ -16,7 +16,15 @@ import {
 } from '@astra/contracts';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Field, FormMessage, Input, Select, SubmitButton, Textarea } from '@/components/ui/form';
+import {
+  Field,
+  FormMessage,
+  Input,
+  Select,
+  SubmitButton,
+  Textarea,
+  keepEntries,
+} from '@/components/ui/form';
 import { Badge, Card, CardHeader, Notice } from '@/components/ui/primitives';
 import { idle, previous } from '@/lib/actions';
 import {
@@ -277,7 +285,7 @@ export function CheckForm({
   const [state, action] = useActionState<CheckState, FormData>(checkEligibility, idle);
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_26rem]">
-      <form action={action} className="space-y-4" noValidate>
+      <form action={action} onReset={keepEntries} className="space-y-4" noValidate>
         <Field
           label="Plan version"
           required

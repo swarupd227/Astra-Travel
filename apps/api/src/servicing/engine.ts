@@ -6,7 +6,7 @@ import {
   type ServicingPreview,
   type ServicingRequest,
 } from '@astra/contracts';
-import { diffRecords } from '@astra/documents';
+import { describeChanges } from '@astra/documents';
 import { AppError, conflict, notFound, type RequestContext, type Tx } from '@astra/platform';
 import {
   benefitLimits,
@@ -47,28 +47,6 @@ export interface Planned {
   /** The rating worksheets of the re-rate, to be stored with the change. */
   worksheets: Parameters<typeof storeWorksheets>[2]['worksheets'];
 }
-
-const labelOf: Record<string, string> = {
-  'trip.departureDate': 'Departure date',
-  'trip.returnDate': 'Return date',
-  'trip.supplier': 'Supplier',
-  'premium.total': 'Total premium',
-  'term.start': 'Cover starts',
-  'term.end': 'Cover ends',
-};
-const pretty = (path: string) =>
-  labelOf[path] ??
-  path
-    .replace(
-      /^benefits\.([^.]+)\.(.*)$/,
-      (_m, code: string, rest: string) => `${code.replace(/_/g, ' ')}: ${rest}`,
-    )
-    .replace(
-      /^travellers\.([^.]+)\.(.*)$/,
-      (_m, id: string, rest: string) => `Traveller ${id}: ${rest}`,
-    )
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/\./g, ' › ');
 
 const REFUSED = (problems: string[]): string[] => problems;
 
@@ -498,11 +476,7 @@ export async function planServicing(
     rule: rules.postReviewRefund,
     lossFree,
   });
-  const changes = diffRecords(before, after).map((c) => ({
-    what: pretty(c.path),
-    before: c.before,
-    after: c.after,
-  }));
+  const changes = describeChanges(before, after);
   return {
     preview: {
       type: req.type,

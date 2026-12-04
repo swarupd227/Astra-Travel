@@ -1,7 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Loader2 } from 'lucide-react';
 import { buttonClass } from './button';
@@ -50,6 +50,12 @@ export function Field({ label, hint, error, required, children }: FieldProps) {
     </div>
   );
 }
+
+/**
+ * For a form whose answer is shown beside it (a check or a preview): React resets a form after its action,
+ * which would leave the fields saying something other than what was answered. Use as `onReset`.
+ */
+export const keepEntries = (e: FormEvent<HTMLFormElement>) => e.preventDefault();
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={clsx(control, 'h-10', className)} {...props} />;

@@ -30,33 +30,29 @@ Underwriting rules and Sanctions lists: draft, test, and have a second person ap
 
 | Menu | Screen | What it is for |
 |---|---|---|
-| Overview | Home | Your workspace and items that need attention. |
-| Overview | Work queue | Referrals, agent work and failed deliveries waiting for a person, with timers and owners. |
-| Overview | Find a policy | Search by policy number, traveller, account or trip. |
-| Partners | Accounts | Travel sellers, card issuers and banks that sell or provide cover. |
-| Product & compliance | Forms & schedules | Filed forms and schedules, editions and their variable maps. |
-| Product & compliance | Plans | Base, state and account plans: build, approve, test and publish. |
-| Product & compliance | Licences | Retailer registrations and producer licences by state, with expiry alerts. |
-| Product & compliance | Launch readiness | What each state still needs before it can be sold, and the go-live sign-offs. |
-| Product & compliance | Filing register | What is filed and approved, by state, with effective dates. |
-| Product & compliance | Reference data | States, countries, regions, segments, prohibited destinations and tax tables, versioned. |
-| Policies | Quotes | Priced and decided offers, with the versions they were made with. |
-| Policies | Policies | One record per policy, with history and the record as it was at any date. |
-| Billing | Premium records | A record for every bind, change and cancellation, with commission, tax and entity split. |
-| Billing | Billing batches | Batches sent to the billing system, their control totals and confirmations. |
-| Billing | Commission and programme rules | How each account’s commission and each card programme’s premium is calculated. |
-| Documents | Document templates | Schedules and policies assembled from filed forms, checked and released by a second person. |
-| Documents | Failed documents | Documents that could not be produced and emails that could not be delivered. |
-| Underwriting | Eligibility check | Run a case through limits, sanctions screening, duplicate cover, referral rules, the waiver and CFAR. |
-| Underwriting | Rule sets | Plan limits and referral rules per plan, with test cases and publishing. |
+| Quotes & servicing | Quotes | Priced and decided offers. |
+| Quotes & servicing | Failed documents | Documents that could not be produced and emails that were not delivered. |
 | Underwriting | Referrals | Cases referred to an underwriter and sanctions holds to review. |
-| Underwriting | Sanctions lists | The OFAC list used to screen travellers, with approval. |
-| Rating | Rate manuals | Filed manuals, their tables and formula, parity and publication. |
-| Rating | Rating calculator | Rate a trip and see the full worksheet. |
-| Card-linked cover | Card programmes | Issuer programmes, eligibility feeds and the eligibility ledger. |
-| Card-linked cover | Master policies | Group policies issued to card issuers and banks. |
-| AI agents | Copilot | Ask the Operations Copilot about accounts, events and the audit trail. |
-| Governance | Feature flags | Release switches, globally or per account. |
+| Underwriting | Eligibility check | Check a case against limits, sanctions, duplicate cover and referral rules. |
+| Underwriting | Rule sets | Plan limits and referral rules, with test cases and publishing. |
+| Underwriting | Sanctions lists | The OFAC list used to screen travellers. |
+| Products & rating | Plans | Build, approve, test and publish base, state and account plans. |
+| Products & rating | Forms & schedules | Filed forms and schedules, their editions and variable maps. |
+| Products & rating | Document templates | Schedules and policies assembled from filed forms. |
+| Products & rating | Rate manuals | Filed manuals, their tables and formula. |
+| Products & rating | Rating calculator | Rate a trip and see the full worksheet. |
+| Products & rating | Reference data | States, countries, regions, segments, destinations and tax tables. |
+| Partners | Accounts | Travel sellers, card issuers and banks that sell or provide cover. |
+| Card cover | Card programmes | Issuer programmes and their eligibility feeds. |
+| Card cover | Master policies | Group policies issued to card issuers and banks. |
+| Billing & reports | Premium records | A record for every purchase, change and cancellation. |
+| Billing & reports | Billing batches | Batches sent to the billing system and their confirmations. |
+| Billing & reports | Commission and programme rules | How commission and card programme premium are calculated. |
+| Compliance | Filing register | What is filed and approved in each state. |
+| Compliance | Licences | Retailer registrations and producer licences, with expiry alerts. |
+| Compliance | Launch readiness | What each state needs before it can be sold. |
+| AI agents | Copilot | Ask about accounts, events and the audit trail. |
+| Operations & settings | Feature flags | Release switches, globally or per account. |
 
 ## What your role may do
 

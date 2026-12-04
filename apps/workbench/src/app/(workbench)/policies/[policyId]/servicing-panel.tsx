@@ -3,7 +3,15 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { ClipboardCheck, Eye } from 'lucide-react';
 import { SERVICING_LABELS, SERVICING_TYPES, type ServicingType } from '@astra/contracts';
-import { Field, FormMessage, Input, Select, SubmitButton, Textarea } from '@/components/ui/form';
+import {
+  Field,
+  FormMessage,
+  Input,
+  keepEntries,
+  Select,
+  SubmitButton,
+  Textarea,
+} from '@/components/ui/form';
 import { Badge, Notice } from '@/components/ui/primitives';
 import { Table, TD, TH, THead, TR } from '@/components/ui/table';
 import { idle } from '@/lib/actions';
@@ -50,7 +58,7 @@ export function ServicingPanel({ policyId, travellers, optionalBenefits }: Props
   );
   return (
     <div className="space-y-5">
-      <form action={preview} className="space-y-4">
+      <form action={preview} onReset={keepEntries} className="space-y-4">
         <input type="hidden" name="policyId" value={policyId} />
         <Field label="What do you want to do?">
           {(f) => (

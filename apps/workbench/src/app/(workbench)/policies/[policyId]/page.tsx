@@ -149,6 +149,13 @@ export default async function PolicyPage({
   // Review period times carry no zone, so they are compared with the clock as written.
   const now = (asOfIso ?? new Date().toISOString()).slice(0, 16);
   const reviewOpen = !!r.reviewPeriodEndsAt && r.reviewPeriodEndsAt > now;
+  // Once cancelled or expired, the record keeps what was bought; the summary says it no longer applies.
+  const ended =
+    p.status === 'active'
+      ? null
+      : p.history.findLast((h) => h.type === 'status_changed' && h.data.to === p.status);
+  const refund = Number((ended?.data.money as { refund?: string } | undefined)?.refund ?? 0);
+  const endedOn = ended ? formatDay(ended.occurredAt.slice(0, 10)) : '';
 
   return (
     <>
@@ -211,12 +218,24 @@ export default async function PolicyPage({
         <Fact
           term="Premium"
           value={money(r.premium.total)}
-          note={`Paid · ${r.payment.reference}`}
+          note={
+            refund > 0
+              ? `${money(String(refund))} refunded · paid ${r.payment.reference}`
+              : `Paid · ${r.payment.reference}`
+          }
         />
         <Fact
           term="Cover"
-          value={dayRange(r.term.start.slice(0, 10), r.term.end.slice(0, 10))}
-          note={`From ${formatDayTime(r.term.start)} to ${formatDayTime(r.term.end)}`}
+          value={
+            ended
+              ? sentenceCase(p.status)
+              : dayRange(r.term.start.slice(0, 10), r.term.end.slice(0, 10))
+          }
+          note={
+            ended
+              ? `${endedOn}. Was ${dayRange(r.term.start.slice(0, 10), r.term.end.slice(0, 10))}`
+              : `From ${formatDayTime(r.term.start)} to ${formatDayTime(r.term.end)}`
+          }
         />
         <Fact
           term="Trip"
@@ -225,11 +244,13 @@ export default async function PolicyPage({
         />
         <Fact
           term="Review period"
-          value={!r.reviewPeriodEndsAt ? 'None' : reviewOpen ? 'Open' : 'Over'}
+          value={!r.reviewPeriodEndsAt ? 'None' : ended ? 'Closed' : reviewOpen ? 'Open' : 'Over'}
           note={
-            r.reviewPeriodEndsAt
-              ? `${reviewOpen ? 'Until' : 'Ended'} ${formatDayTime(r.reviewPeriodEndsAt)}`
-              : undefined
+            ended
+              ? `Policy ${p.status}`
+              : r.reviewPeriodEndsAt
+                ? `${reviewOpen ? 'Until' : 'Ended'} ${formatDayTime(r.reviewPeriodEndsAt)}`
+                : undefined
           }
         />
       </dl>
